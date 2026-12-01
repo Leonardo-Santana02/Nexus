@@ -7,6 +7,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -15,7 +16,32 @@ class ModeloChatTest {
 
     private ModeloChat modelo() throws Exception {
         return new ModeloChat(json, URI.create("http://127.0.0.1:8081/v1/chat/completions"),
-                "booknexus-qwen-base", 90, new ByteArrayResource("Somente livros.".getBytes()));
+                "booknexus-qwen-base", 90, new ByteArrayResource("Somente livros.".getBytes()),
+                new ByteArrayResource("Avalie se um livro impresso comum atende ao pedido.".getBytes()));
+    }
+
+    @Test
+    void verificacaoDeViabilidadeExigeSoUmBooleanoEEnviaAPerguntaPorUltimo() throws Exception {
+        String pergunta = "Quero um livro que vire uma pizza quando eu sentir fome.";
+        var corpo = json.valueToTree(modelo().requisicaoViabilidade(pergunta));
+        var schema = corpo.path("response_format").path("schema");
+        assertEquals("boolean", schema.path("properties").path("possivel").path("type").asText());
+        assertEquals("possivel", schema.path("required").path(0).asText());
+        assertFalse(schema.path("additionalProperties").asBoolean(true));
+        var mensagens = corpo.path("messages");
+        assertEquals("system", mensagens.path(0).path("role").asText());
+        assertEquals("user", mensagens.path(mensagens.size() - 1).path("role").asText());
+        assertEquals(pergunta, mensagens.path(mensagens.size() - 1).path("content").asText());
+        assertTrue(mensagens.size() > 2, "Os exemplos entram como turnos antes da pergunta.");
+        assertEquals(0.0, corpo.path("temperature").asDouble());
+    }
+
+    @Test
+    void interpretaViabilidadeEIgnoraRespostaInvalida() throws Exception {
+        assertEquals(Optional.of(false), modelo().interpretarViabilidade(envelope("{\"possivel\":false}", "stop")));
+        assertEquals(Optional.of(true), modelo().interpretarViabilidade(envelope("{\"possivel\":true}", "stop")));
+        assertEquals(Optional.empty(), modelo().interpretarViabilidade(envelope("{\"possivel\":\"nao\"}", "stop")));
+        assertEquals(Optional.empty(), modelo().interpretarViabilidade(envelope("{incompleto", "stop")));
     }
 
     @Test

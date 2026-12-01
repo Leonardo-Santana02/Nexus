@@ -107,6 +107,13 @@ public class ChatbotService {
             // Sem candidatos plausíveis, o modelo poderia indicar um livro qualquer do perfil.
             return registrarFixa(clienteId, texto, RespostaCatalogoChat.semResultado(estoque), VERSAO_CATALOGO);
         }
+        // Pedidos de livro com exigências que um livro de papel não cumpre ("à prova d'água", "escrito por um
+        // dinossauro") passam pelo filtro de assunto. O modelo julga o sentido do pedido antes de recomendar.
+        boolean continuaConversa = !anteriores.isEmpty() && PoliticaChat.continuacao(texto);
+        if (!continuaConversa && modelo.pedidoViavel(texto).filter(viavel -> !viavel).isPresent()) {
+            return registrarFixa(clienteId, texto, RespostaCatalogoChat.pedidoImpossivel(estoque),
+                    PoliticaChat.VERSAO_VIABILIDADE);
+        }
         var candidatos = CatalogoChat.selecionar(estoque,
                 texto, perguntaAnterior, indicadosAntes, perfil.favoritos(), perfil.evitar(), comprados);
         var generos = CatalogoChat.generosSolicitados(estoque, texto);
@@ -160,7 +167,8 @@ public class ChatbotService {
     /** Só turnos em que o catálogo indicou livros, ou que o modelo respondeu, entram como conversa recente. */
     private boolean serveDeContexto(RespostaChat resposta) {
         String versao = resposta.getModelo();
-        if (PoliticaChat.VERSAO.equals(versao) || PoliticaChat.VERSAO_LOJA.equals(versao)) {
+        if (PoliticaChat.VERSAO.equals(versao) || PoliticaChat.VERSAO_LOJA.equals(versao)
+                || PoliticaChat.VERSAO_VIABILIDADE.equals(versao)) {
             return false;
         }
         return !VERSAO_CATALOGO.equals(versao) || !lerResposta(resposta).livros().isEmpty();

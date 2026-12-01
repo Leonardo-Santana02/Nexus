@@ -81,7 +81,7 @@ def texto_do_catalogo(entrada, resposta):
 
 
 # Respostas gravadas pelo BookNexus sem consultar o modelo (cortesia, redirecionamento e orientações de compra).
-RESPOSTAS_FIXAS = {"booknexus-escopo-v1", "booknexus-loja-v1"}
+RESPOSTAS_FIXAS = {"booknexus-escopo-v1", "booknexus-loja-v1", "booknexus-viabilidade-v1"}
 
 
 def votado_sobre_o_modelo(voto):

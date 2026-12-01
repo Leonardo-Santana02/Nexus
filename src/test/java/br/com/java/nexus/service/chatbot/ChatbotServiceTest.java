@@ -287,6 +287,38 @@ class ChatbotServiceTest {
         assertEquals(10L, chat.perguntar(1L, "Quero fantasia").livros().getFirst().id());
     }
 
+    @Test
+    void pedidoImpossivelParaUmLivroDePapelEhRecusadoSemRecomendar() {
+        Produto agua = livro(10L, "Rios em Movimento", "Ciência", "44.00", 1);
+        agua.setSinopse("Introdução aos rios e à água que corre pelas margens.");
+        Produto romance = livro(20L, "Café na Rua do Sol", "Romance", "39.00", 1);
+        when(produtos.findByAtivoTrueAndEstoqueGreaterThanOrderByTituloAsc(0)).thenReturn(List.of(agua, romance));
+        String pergunta = "Tem algum livro à prova d'água para eu ler no chuveiro?";
+        when(modelo.pedidoViavel(pergunta)).thenReturn(Optional.of(false));
+
+        var resposta = chat.perguntar(1L, pergunta);
+
+        assertTrue(resposta.livros().isEmpty());
+        assertEquals(PoliticaChat.VERSAO_VIABILIDADE, resposta.modelo());
+        assertTrue(resposta.texto().startsWith("Não temos livros com essa característica"), resposta.texto());
+        assertTrue(resposta.texto().contains("Ciência e Romance"), resposta.texto());
+        verify(modelo, never()).responder(any());
+    }
+
+    @Test
+    void pedidoViavelOuVerificacaoIndisponivelSegueParaARecomendacao() {
+        Produto fantasia = livro(10L, "Runas", "Fantasia", "45.00", 1);
+        when(produtos.findByAtivoTrueAndEstoqueGreaterThanOrderByTituloAsc(0)).thenReturn(List.of(fantasia));
+        when(modelo.responder(any())).thenReturn(new ModeloChat.Saida("Uma sugestão.", List.of(10L)));
+
+        when(modelo.pedidoViavel(any())).thenReturn(Optional.of(true));
+        assertEquals(10L, chat.perguntar(1L, "Quero um livro de fantasia").livros().getFirst().id());
+
+        when(modelo.pedidoViavel(any())).thenReturn(Optional.empty());
+        assertEquals(10L, chat.perguntar(1L, "Quero um livro de fantasia").livros().getFirst().id());
+        verify(modelo, times(2)).responder(any());
+    }
+
     private Produto livro(Long id, String titulo, String genero, String preco, int estoque) {
         Produto livro = new Produto();
         livro.setId(id);

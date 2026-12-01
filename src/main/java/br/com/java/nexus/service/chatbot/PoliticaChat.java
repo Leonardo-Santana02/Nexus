@@ -16,6 +16,8 @@ final class PoliticaChat {
     static final String VERSAO = "booknexus-escopo-v1";
     /** Orientações fixas sobre o fluxo de compra; não consultam o modelo nem enviam candidatos. */
     static final String VERSAO_LOJA = "booknexus-loja-v1";
+    /** Recusa de pedidos que nenhum livro de papel atende (ex.: à prova d'água), decidida pelo modelo. */
+    static final String VERSAO_VIABILIDADE = "booknexus-viabilidade-v1";
     static final String REDIRECIONAMENTO = "Sou o assistente de livros do BookNexus. "
             + "Posso ajudar com o catálogo, sugestões de leitura e orientações de compra de livros. "
             + "Qual livro, autor ou gênero você procura?";

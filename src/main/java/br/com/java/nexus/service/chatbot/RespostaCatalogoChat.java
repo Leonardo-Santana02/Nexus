@@ -18,16 +18,31 @@ final class RespostaCatalogoChat {
 
     /** Resposta para buscas sem correspondência, com os gêneros que existem de fato no estoque. */
     static String semResultado(List<Produto> estoque) {
-        var generos = estoque.stream().map(Produto::getGenero).filter(g -> g != null && !g.isBlank())
-                .map(String::strip).distinct().sorted(Collator.getInstance(PT_BR)).toList();
-        if (generos.isEmpty()) {
+        String lista = listarGeneros(estoque);
+        if (lista.isEmpty()) {
             return "Não encontrei livros disponíveis no catálogo para esse pedido.";
         }
-        String lista = generos.size() == 1 ? generos.getFirst()
-                : String.join(", ", generos.subList(0, generos.size() - 1)) + " e " + generos.getLast();
         return "Não encontrei no catálogo livros que correspondam a esse pedido. No momento, temos livros de "
                 + lista + ". Posso buscar por um desses gêneros, por título ou autor, ou recomendar uma leitura "
                 + "pelo seu perfil.";
+    }
+
+    /** Recusa educada para um pedido que nenhum livro de papel atende, sem indicar produtos. */
+    static String pedidoImpossivel(List<Produto> estoque) {
+        String lista = listarGeneros(estoque);
+        return "Não temos livros com essa característica: o BookNexus vende livros impressos comuns"
+                + (lista.isEmpty() ? "." : ", de " + lista + ".")
+                + " Posso sugerir uma leitura por gênero, tema, título ou autor.";
+    }
+
+    private static String listarGeneros(List<Produto> estoque) {
+        var generos = estoque.stream().map(Produto::getGenero).filter(g -> g != null && !g.isBlank())
+                .map(String::strip).distinct().sorted(Collator.getInstance(PT_BR)).toList();
+        if (generos.isEmpty()) {
+            return "";
+        }
+        return generos.size() == 1 ? generos.getFirst()
+                : String.join(", ", generos.subList(0, generos.size() - 1)) + " e " + generos.getLast();
     }
 
     static String descrever(String pergunta, List<Produto> livros) {
