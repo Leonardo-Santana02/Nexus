@@ -9,6 +9,7 @@ public enum StatusPedido {
     EM_TROCA("Em troca"),
     TROCA_AUTORIZADA("Troca autorizada"),
     TROCA_RECUSADA("Troca recusada"),
+    TROCADO("Trocado"),
     CANCELADO("Cancelado");
 
     private final String descricao;

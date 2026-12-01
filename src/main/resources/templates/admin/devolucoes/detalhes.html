@@ -55,7 +55,7 @@
 
                     <span th:case="'EM_TROCA'" class="admin-status processing">
                         <i class="bi bi-hourglass-split"></i>
-                        Em análise
+                        Em troca
                     </span>
 
                     <span th:case="'TROCA_AUTORIZADA'" class="admin-status authorized">
@@ -63,14 +63,14 @@
                         Troca autorizada
                     </span>
 
-                    <span th:case="'EM_TRANSPORTE'" class="admin-status warning">
-                        <i class="bi bi-truck"></i>
-                        Em transporte
+                    <span th:case="'TROCADO'" class="admin-status active">
+                        <i class="bi bi-check-circle-fill"></i>
+                        Trocado
                     </span>
 
-                    <span th:case="'ENTREGUE'" class="admin-status active">
-                        <i class="bi bi-check-circle-fill"></i>
-                        Troca concluída
+                    <span th:case="'ENTREGUE'" class="admin-status">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                        Troca cancelada pelo cliente
                     </span>
 
                     <span th:case="'TROCA_RECUSADA'" class="admin-status inactive">
@@ -141,16 +141,16 @@
 
                         <span th:switch="${pedido.status.name()}">
                             <span th:case="'EM_TROCA'" class="admin-status processing">
-                                <i class="bi bi-hourglass-split"></i> Em análise
+                                <i class="bi bi-hourglass-split"></i> Em troca
                             </span>
                             <span th:case="'TROCA_AUTORIZADA'" class="admin-status authorized">
                                 <i class="bi bi-check2-circle"></i> Troca autorizada
                             </span>
-                            <span th:case="'EM_TRANSPORTE'" class="admin-status warning">
-                                <i class="bi bi-truck"></i> Em transporte
+                            <span th:case="'TROCADO'" class="admin-status active">
+                                <i class="bi bi-check-circle-fill"></i> Trocado
                             </span>
-                            <span th:case="'ENTREGUE'" class="admin-status active">
-                                <i class="bi bi-check-circle-fill"></i> Troca concluída
+                            <span th:case="'ENTREGUE'" class="admin-status">
+                                <i class="bi bi-arrow-counterclockwise"></i> Troca cancelada pelo cliente
                             </span>
                             <span th:case="'TROCA_RECUSADA'" class="admin-status inactive">
                                 <i class="bi bi-x-circle-fill"></i> Troca recusada
@@ -336,34 +336,10 @@
                     </div>
 
                     <!-- ================================================
-                         CASO 2: TROCA_AUTORIZADA — Despachar para troca
+                         CASO 2: TROCA_AUTORIZADA — Confirmar recebimento
+                         (RF0044, RF0045, RN0042 → TROCADO)
                          ================================================ -->
                     <div th:if="${pedido.status.name() == 'TROCA_AUTORIZADA'}">
-
-                        <p class="eyebrow">Próxima etapa</p>
-
-                        <div class="decision-options">
-
-                            <form th:action="@{/admin/devolucoes/{id}/avancar(id=${devolucao.id})}"
-                                  method="post"
-                                  style="display: contents;">
-                                <input type="hidden" name="novoStatus" value="EM_TRANSPORTE">
-                                <button type="submit">
-                                    <i class="bi bi-send-check"></i>
-                                    <span>
-                                        <strong>Despachar para troca</strong>
-                                        <small>Registrar que o cliente enviou o item de volta</small>
-                                    </span>
-                                </button>
-                            </form>
-
-                        </div>
-                    </div>
-
-                    <!-- ================================================
-                         CASO 3: EM_TRANSPORTE — Confirmar recebimento
-                         ================================================ -->
-                    <div th:if="${pedido.status.name() == 'EM_TRANSPORTE'}">
 
                         <p class="eyebrow">Confirmar recebimento</p>
 
@@ -400,8 +376,9 @@
 
                                     <label style="display: inline-flex; align-items: center; gap: 0.5rem;
                                                   cursor: pointer; font-size: 0.82rem; color: var(--ink-700);">
+                                        <input type="hidden" name="itensRecebidos" th:value="${item.id}">
                                         <input type="checkbox"
-                                               th:name="${'devolverAoEstoque[' + item.id + ']'}"
+                                               th:name="${'devolverAoEstoque-' + item.id}"
                                                value="true"
                                                checked>
                                         Devolver ao estoque
@@ -421,9 +398,9 @@
                     </div>
 
                     <!-- ================================================
-                         CASO 4: ENTREGUE — Troca concluída
+                         CASO 3: TROCADO — Troca concluída
                          ================================================ -->
-                    <div th:if="${pedido.status.name() == 'ENTREGUE'}">
+                    <div th:if="${pedido.status.name() == 'TROCADO'}">
 
                         <p class="eyebrow">Situação</p>
 
@@ -441,7 +418,7 @@
                     </div>
 
                     <!-- ================================================
-                         CASO 5: TROCA_RECUSADA — Encerrada
+                         CASO 4: TROCA_RECUSADA — Encerrada
                          ================================================ -->
                     <div th:if="${pedido.status.name() == 'TROCA_RECUSADA'}">
 

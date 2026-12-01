@@ -79,11 +79,11 @@ public class Devolucao {
      *
      * O estado da devolução é lido diretamente de pedido.getStatus():
      *
-     *   EM_TROCA          -> devolução solicitada, aguardando análise
-     *   TROCA_AUTORIZADA  -> admin autorizou; aguardando envio/recebimento;
-     *                        após receber, gera cupom e permanece aqui
-     *   TROCA_RECUSADA    -> admin recusou a devolução
-     *   ENTREGUE          -> cliente cancelou a devolução (voltou ao normal)
+     *   EM_TROCA          -> troca solicitada, aguardando análise (RN0041)
+     *   TROCA_AUTORIZADA  -> admin autorizou; aguardando o recebimento (RF0042)
+     *   TROCADO           -> itens recebidos e cupom gerado (RN0042)
+     *   TROCA_RECUSADA    -> admin recusou a troca
+     *   ENTREGUE          -> cliente cancelou a troca (voltou ao normal)
      * ==========================================================
      */
 
