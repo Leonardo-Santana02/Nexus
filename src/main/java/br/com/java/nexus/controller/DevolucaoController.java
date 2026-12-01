@@ -26,6 +26,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -124,7 +125,7 @@ public class DevolucaoController {
                         pedidoId, clienteId, motivo, justificativa);
             } else {
                 devolucao = devolucaoService.solicitarDevolucao(
-                        pedidoId, clienteId, itensIds, motivo, justificativa);
+                        pedidoId, clienteId, lerQuantidades(itensIds, request), motivo, justificativa);
             }
 
             redirectAttributes.addFlashAttribute("mensagemSucesso",
@@ -197,14 +198,14 @@ public class DevolucaoController {
 
             long pendentes = devolucaoService.contarPorStatusDoPedido(StatusPedido.EM_TROCA);
             long autorizadas = devolucaoService.contarPorStatusDoPedido(StatusPedido.TROCA_AUTORIZADA);
-            long emTransporte = devolucaoService.contarPorStatusDoPedido(StatusPedido.EM_TRANSPORTE);
+            long trocados = devolucaoService.contarPorStatusDoPedido(StatusPedido.TROCADO);
             long recusadas = devolucaoService.contarPorStatusDoPedido(StatusPedido.TROCA_RECUSADA);
 
             model.addAttribute("devolucoes", devolucoes);
             model.addAttribute("total", devolucoes.size());
             model.addAttribute("pendentes", pendentes);
             model.addAttribute("autorizadas", autorizadas);
-            model.addAttribute("emTransporte", emTransporte);
+            model.addAttribute("trocados", trocados);
             model.addAttribute("recusadas", recusadas);
             model.addAttribute("statusSelecionado", status);
 
@@ -215,8 +216,7 @@ public class DevolucaoController {
             model.addAttribute("statusDisponiveis", List.of(
                     StatusPedido.EM_TROCA,
                     StatusPedido.TROCA_AUTORIZADA,
-                    StatusPedido.EM_TRANSPORTE,
-                    StatusPedido.ENTREGUE,
+                    StatusPedido.TROCADO,
                     StatusPedido.TROCA_RECUSADA
             ));
 
@@ -313,70 +313,39 @@ public class DevolucaoController {
 
     /*
      * ==========================================================
-     * AVANÇAR STATUS DA DEVOLUÇÃO (ADMIN)
-     * ==========================================================
-     *
-     * Utilizado pelo botão "Despachar para troca".
-     *
-     * Fluxo: TROCA_AUTORIZADA → EM_TRANSPORTE
-     *
-     * A confirmação de entrega (ENTREGUE) é feita via o endpoint
-     * /admin/devolucoes/{id}/receber, que também gera o cupom e
-     * aplica a decisão de estoque item a item.
-     * ==========================================================
-     */
-
-    @PostMapping("/admin/devolucoes/{id}/avancar")
-    public String avancarStatusDevolucao(@PathVariable Long id,
-                                         @RequestParam StatusPedido novoStatus,
-                                         RedirectAttributes redirectAttributes) {
-
-        try {
-            devolucaoService.avancarStatusDevolucao(id, novoStatus);
-
-            redirectAttributes.addFlashAttribute("mensagemSucesso",
-                    "Status da devolução atualizado para '" + novoStatus.getDescricao() + "' com sucesso.");
-
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("erro",
-                    obterMensagemErro(e, "Não foi possível avançar o status da devolução."));
-        }
-
-        return "redirect:/admin/devolucoes/" + id;
-    }
-
-
-    /*
-     * ==========================================================
      * CONFIRMAR RECEBIMENTO (ADMIN)
      * ==========================================================
      *
      * Recebe:
      * - id (da devolução)
-     * - devolverAoEstoque (Map<Long, Boolean>): para cada item
-     *   da devolução, indica se ele volta ao estoque.
+     * - itensRecebidos: ids dos itens da devolução exibidos na tela
+     * - devolverAoEstoque-{itemId}=true para cada item marcado
+     *   (checkbox desmarcado não é enviado, logo vale false)
      *
-     * O template envia este mapa como múltiplos parâmetros:
-     *   devolverAoEstoque[123]=true
-     *   devolverAoEstoque[124]=false
-     *
-     * Pré-requisito: pedido com status EM_TRANSPORTE.
+     * Pré-requisito: pedido com status TROCA_AUTORIZADA.
      *
      * Ao confirmar:
-     * - Aplica a decisão de estoque item a item.
+     * - Aplica a decisão de estoque item a item (RF0044).
      * - Registra dataRecebimento.
-     * - Gera o cupom de troca.
-     * - Muda o status do pedido para ENTREGUE (estado final).
+     * - Gera o cupom de troca (RF0045).
+     * - Muda o status do pedido para TROCADO (RN0042).
      * ==========================================================
      */
 
     @PostMapping("/admin/devolucoes/{id}/receber")
     public String confirmarRecebimento(@PathVariable Long id,
-                                       @RequestParam(required = false)
-                                       Map<Long, Boolean> devolverAoEstoque,
+                                       @RequestParam(required = false) List<Long> itensRecebidos,
+                                       HttpServletRequest request,
                                        RedirectAttributes redirectAttributes) {
 
         try {
+            Map<Long, Boolean> devolverAoEstoque = new HashMap<>();
+            if (itensRecebidos != null) {
+                for (Long itemId : itensRecebidos) {
+                    devolverAoEstoque.put(itemId, "true".equals(request.getParameter("devolverAoEstoque-" + itemId)));
+                }
+            }
+
             Devolucao devolucao = devolucaoService.confirmarRecebimento(id, devolverAoEstoque);
 
             String codigoCupom = devolucao.getCupomGerado() != null
@@ -404,6 +373,36 @@ public class DevolucaoController {
      * HELPERS
      * ==========================================================
      */
+
+    /**
+     * Lê, para cada item marcado, o campo "quantidade-{itemId}" enviado
+     * pela tela de troca. Sem o campo, troca a quantidade comprada inteira
+     * (a validação de limites fica no DevolucaoService).
+     */
+    private Map<Long, Integer> lerQuantidades(List<Long> itensIds, HttpServletRequest request) {
+        Map<Long, Integer> quantidades = new LinkedHashMap<>();
+
+        for (Long itemId : itensIds) {
+            if (itemId == null) {
+                continue;
+            }
+
+            String valor = request.getParameter("quantidade-" + itemId);
+            Integer quantidade = null;
+
+            if (valor != null && !valor.isBlank()) {
+                try {
+                    quantidade = Integer.valueOf(valor.trim());
+                } catch (NumberFormatException e) {
+                    throw new ValidacaoException("Quantidade inválida para troca.");
+                }
+            }
+
+            quantidades.put(itemId, quantidade);
+        }
+
+        return quantidades;
+    }
 
     private Long obterLongSessao(HttpSession session, String atributo) {
         if (session == null) {

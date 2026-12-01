@@ -91,7 +91,7 @@
                                    th:id="'item-' + ${item.id}"
                                    th:value="${item.id}"
                                    class="item-checkbox"
-                                   th:attr="data-preco=${item.precoTotal}">
+                                   th:attr="data-preco=${item.precoUnitario}">
 
                             <span class="check-mark">
                                 <i class="bi bi-check"></i>
@@ -116,6 +116,18 @@
                                 <b th:text="${'R$ ' + #numbers.formatDecimal(item.precoTotal, 1, 'POINT', 2, 'COMMA')}">
                                     R$ 0,00
                                 </b>
+                                <span class="return-quantity">
+                                    Trocar
+                                    <input type="number"
+                                           class="item-quantidade"
+                                           th:name="${'quantidade-' + item.id}"
+                                           th:id="${'quantidade-' + item.id}"
+                                           th:attr="data-item=${item.id},max=${item.quantidade},aria-label=${'Quantidade a trocar de ' + (item.produto != null ? item.produto.titulo : 'produto')}"
+                                           min="1"
+                                           th:value="${item.quantidade}"
+                                           style="width: 4.5rem;">
+                                    de <span th:text="${item.quantidade}">0</span>
+                                </span>
                             </span>
                         </label>
 
@@ -179,7 +191,7 @@
                     </div>
 
                     <div class="summary-row">
-                        <span>Itens selecionados</span>
+                        <span>Unidades selecionadas</span>
                         <strong id="itensSelecionados">0</strong>
                     </div>
 
@@ -231,10 +243,12 @@
 
             checkboxes.forEach(function (cb) {
                 if (cb.checked) {
-                    qtd += 1;
+                    const campo = document.getElementById('quantidade-' + cb.value);
+                    const unidades = campo ? parseInt(campo.value, 10) || 0 : 1;
+                    qtd += unidades;
                     const preco = parseFloat(cb.dataset.preco || '0');
                     if (!isNaN(preco)) {
-                        total += preco;
+                        total += preco * unidades;
                     }
                 }
             });
@@ -245,6 +259,22 @@
 
         checkboxes.forEach(function (cb) {
             cb.addEventListener('change', atualizar);
+        });
+
+        document.querySelectorAll('.item-quantidade').forEach(function (campo) {
+            // O campo fica dentro do <label>: o clique nele não deve alternar o item.
+            campo.closest('.return-quantity').addEventListener('click', function (e) {
+                e.preventDefault();
+            });
+
+            // Alterar a quantidade já seleciona o item correspondente.
+            campo.addEventListener('input', function () {
+                const item = document.getElementById('item-' + campo.dataset.item);
+                if (item) {
+                    item.checked = true;
+                }
+                atualizar();
+            });
         });
 
         atualizar();

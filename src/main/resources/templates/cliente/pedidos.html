@@ -1020,6 +1020,11 @@
                             Troca recusada
                         </span>
 
+                        <span th:case="'TROCADO'" class="order-status delivered">
+                            <i class="bi bi-box-seam"></i>
+                            Trocado
+                        </span>
+
                         <span th:case="'CANCELADO'" class="order-status">
                             <i class="bi bi-x-circle-fill"></i>
                             Cancelado
@@ -2449,14 +2454,15 @@
     /**
      * Define se um status é considerado finalizado.
      *
-     * Inclui TROCA_RECUSADA como final, pois nada mais
-     * acontece depois que o admin recusa a troca.
+     * Inclui TROCA_RECUSADA e TROCADO como finais, pois nada mais
+     * acontece depois que a troca é recusada ou concluída.
      */
     function statusFinalizado(status) {
 
         return status === 'ENTREGUE'
             || status === 'CANCELADO'
-            || status === 'TROCA_RECUSADA';
+            || status === 'TROCA_RECUSADA'
+            || status === 'TROCADO';
     }
 
 
@@ -2700,6 +2706,9 @@
 
             TROCA_RECUSADA:
                 'Troca recusada',
+
+            TROCADO:
+                'Trocado',
 
             CANCELADO:
                 'Cancelado'

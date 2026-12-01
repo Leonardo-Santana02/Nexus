@@ -848,6 +848,8 @@ a { color: inherit; }
 .return-item.selected, .return-item:has(input:checked) { border-color: var(--green-500); background: #f6fcf7; }
 .check-mark { display: grid; width: 19px; height: 19px; place-items: center; border: 1px solid #b3c9b8; border-radius: 5px; color: transparent; font-size: .78rem; }
 .return-item:has(input:checked) .check-mark { border-color: var(--green-600); color: white; background: var(--green-600); }
+.return-item .return-quantity { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--ink-500); font-size: .78rem; }
+.return-item input.item-quantidade { position: static; opacity: 1; pointer-events: auto; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; font: inherit; color: var(--ink-900, inherit); background: white; }
 .return-product strong, .return-product small, .return-product b { display: block; }
 .return-product strong { font-size: .88rem; }
 .return-product small { margin: 3px 0 8px; color: var(--ink-500); font-size: .74rem; }

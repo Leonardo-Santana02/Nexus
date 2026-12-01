@@ -37,7 +37,7 @@ Os testes de regressão estão em `PoliticaChatTest`, `CatalogoChatTest`, `Model
 |---|---|---|
 | 1 · Integração e personalização | Qwen2.5-1.5B-Instruct, `ChatbotService`, catálogo e histórico de compras. Preferências salvas no próprio chat. | Repetir a mesma pergunta com **Lucas (Fantasia)** e **Maria (Mistério)** e conferir os gêneros e as sinopses das sugestões. |
 | 2 · Conversa sobre livros | Chat na vitrine, histórico recente por cliente e respostas com referências ao catálogo. | Buscar **O Farol das Runas**, perguntar sobre a história e pedir outra sugestão. Testar também um título ausente. |
-| 3 · Feedback e treinamento | Voto por resposta em `chat_respostas`, exportação de vendas e avaliações, ajuste fino LoRA e avaliação do adaptador. A seção 4 registra o ciclo `dados-v2`. | Votar no chat, consultar o registro no PostgreSQL e exibir `manifesto.json`, `treinamento.json` e o alias do adaptador carregado. |
+| 3 · Feedback e treinamento | Voto por resposta em `chat_respostas`, exportação de vendas e avaliações, ajuste fino LoRA e avaliação do adaptador. A seção 4 registra os ciclos `dados-v2` e `dados-v3`. | Votar no chat, consultar o registro no PostgreSQL e exibir `manifesto.json`, `treinamento.json` e o alias do adaptador carregado. |
 
 O cliente declara e atualiza no chat os gêneros e temas que prefere ou quer evitar. Essa escolha permite corrigir o perfil na hora e contempla gostos que ainda não aparecem nas compras. O histórico complementa as preferências com os livros já adquiridos. As restrições da pergunta atual têm prioridade. O histórico considera pedidos aprovados, entregues e em movimentação de entrega ou troca. Itens cuja devolução teve recebimento confirmado ficam fora do histórico. O modelo recebe dados de leitura, candidatos do catálogo e conversa recente. Dados cadastrais e de pagamento ficam no BookNexus.
 
@@ -171,19 +171,26 @@ A exportação usa o histórico disponível antes de cada venda para criar exemp
 ```
 
 ```powershell
-python chatbot\exportar.py --dados-anteriores chatbot\artifacts\dados --saida chatbot\artifacts\dados-v2 --incluir-perfis-demo --correcoes chatbot\artifacts\correcoes-revisadas.jsonl
-.\.venv\Scripts\python.exe chatbot\treinar.py --base $BaseHF --dados chatbot\artifacts\dados-v2 --saida chatbot\artifacts\v2
+python chatbot\exportar.py --dados-anteriores chatbot\artifacts\dados-v3 --saida chatbot\artifacts\dados-v4 --incluir-perfis-demo --correcoes chatbot\artifacts\correcoes-revisadas.jsonl
+.\.venv\Scripts\python.exe chatbot\treinar.py --base $BaseHF --dados chatbot\artifacts\dados-v4 --saida chatbot\artifacts\v4
 ```
 
 Na primeira exportação, omita `--correcoes` se ainda não houver arquivo revisado. `correcoes-demo.jsonl` só é aplicado automaticamente na primeira exportação, feita no banco de treinamento, porque seus IDs de resposta pertencem a esse banco. Em cada ciclo, use a exportação anterior como entrada e uma nova pasta como saída. Os registros novos ou alterados entram junto aos exemplos acumulados. `--incluir-perfis-demo` inclui as novas interações de Lucas e Maria no treino e preserva os demais clientes reservados para validação. Para comparar versões, use o mesmo conjunto de validação sem exemplos de Lucas e Maria a partir do ciclo em que eles entrarem no treino. Converta e avalie a nova versão antes de substituir a que está em uso. Vendas e preferências atualizam imediatamente as novas conversas. A etapa LoRA atualiza os pesos com as vendas e avaliações exportadas.
 
-### Ciclo exportado em 19/11/2026 e limpeza do histórico
+### Ciclos exportados e limpezas do histórico (19/11 e 23/11/2026)
 
-Antes da apresentação, os votos de Lucas (1) e Maria (6) foram exportados e o histórico do chat foi limpo no banco `booknexus`:
+**19/11.** Os votos de Lucas (1) e Maria (6) foram exportados e o histórico do chat foi limpo no banco `booknexus`:
 
 - `artifacts/historico-chat/chat_respostas-lucas-maria-20261119.jsonl`: as 16 respostas, com contexto, resposta, modelo e voto; `votos-util-nao-util-20261119.jsonl` traz os 9 votos (9 úteis, nenhum não útil).
 - Schema `backup_chat_20261119` no banco `booknexus`: cópia de `chat_respostas` e `chat_preferencias` dos dois clientes. Para restaurar: `INSERT INTO public.chat_respostas SELECT * FROM backup_chat_20261119.chat_respostas;`.
 - `artifacts/dados-v2`: novo ciclo criado com `exportar.py --dados-anteriores chatbot\artifacts\dados --saida chatbot\artifacts\dados-v2 --incluir-perfis-demo`. Treino com 126 exemplos (64 de vendas, 56 de feedback sintético e 6 votos reais úteis) e validação com 32. Todos os exemplos usam o `sistema.txt` atual. Os 3 votos sobre redirecionamentos ficaram fora, pois não avaliam uma escolha do modelo. Os votos 73 e 115 aprovaram indicações de livros que Lucas já havia comprado; revise-os antes de treinar se não quiser reforçar esse comportamento.
-- As preferências dos dois clientes foram mantidas. Como o histórico foi apagado do banco, o próximo ciclo deve partir de `--dados-anteriores chatbot\artifacts\dados-v2`, que já acumula esses votos.
+- As preferências dos dois clientes foram mantidas.
 
-O ajuste LoRA com `dados-v2` ainda não foi executado; o adaptador carregado continua sendo o piloto de dois passos.
+**23/11.** Depois dos testes com o adaptador piloto, o histórico foi exportado e limpo de novo:
+
+- `artifacts/historico-chat/chat_respostas-20261123.jsonl` e schema `backup_chat_20261123`: as 8 respostas (7 de Lucas e 1 de Maria), todas avaliadas como úteis. Para restaurar: `INSERT INTO public.chat_respostas SELECT * FROM backup_chat_20261123.chat_respostas;`.
+- `artifacts/dados-v3`: criado a partir de `dados-v2`, com `--incluir-perfis-demo`. Treino com 131 exemplos (64 de vendas, 56 de feedback sintético e 11 votos reais úteis: 6 do ciclo anterior e 5 novos) e validação com 32. Os 3 votos sobre respostas fixas ficaram fora.
+
+Somados os dois ciclos, há 17 votos reais, todos úteis; 6 avaliam respostas fixas e não entram no treino. Nenhum voto "Não útil" real foi registrado até 23/11; o registro desse voto foi conferido, pela API e pela tela, em um banco temporário.
+
+Como o histórico foi apagado do banco, o próximo ciclo deve partir de `--dados-anteriores chatbot\artifacts\dados-v3`, que já acumula esses votos. O ajuste LoRA com `dados-v3` ainda não foi executado; o adaptador carregado continua sendo o piloto de dois passos.

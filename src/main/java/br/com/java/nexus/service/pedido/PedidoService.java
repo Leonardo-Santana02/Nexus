@@ -406,7 +406,8 @@ public class PedidoService {
      * - EM_TRANSPORTE    -> ENTREGUE
      * - ENTREGUE         -> EM_TROCA
      * - EM_TROCA         -> TROCA_AUTORIZADA | TROCA_RECUSADA | ENTREGUE
-     * - TROCA_AUTORIZADA -> EM_TRANSPORTE
+     * - TROCA_AUTORIZADA -> TROCADO (RN0042)
+     * - TROCADO          -> (estado final)
      * - TROCA_RECUSADA   -> (estado final)
      * - CANCELADO        -> (estado final)
      * ==========================================================
@@ -480,10 +481,10 @@ public class PedidoService {
                             || novo == StatusPedido.ENTREGUE;
 
             case TROCA_AUTORIZADA ->
-                    novo == StatusPedido.EM_TRANSPORTE;
+                    novo == StatusPedido.TROCADO;
 
-            case TROCA_RECUSADA ->
-                    false;   // estado final
+            case TROCA_RECUSADA, TROCADO ->
+                    false;   // estados finais
 
             case CANCELADO ->
                     false;   // estado final

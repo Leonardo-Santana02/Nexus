@@ -1,0 +1,582 @@
+-- ============================================================================
+-- BookNexus - Script de carga dos dados da apresentação (PostgreSQL 14+)
+-- ----------------------------------------------------------------------------
+-- Pré-requisito: banco vazio criado com 01-criacao-tabelas.txt.
+--   psql -h localhost -U postgres -d booknexus -f 02-carga-dados.txt
+--
+-- Conteúdo:
+--   * 32 livros em 4 categorias (Fantasia, Mistério, Ciência, Romance).
+--     É o mesmo catálogo usado no treino e nos testes do chatbot (RNF0044).
+--   * 10 clientes com telefone, endereço (cobrança e entrega) e cartões.
+--     Lucas (Fantasia) e Maria (Mistério) são os perfis do chatbot.
+--   * Cupons globais: PROMO10 (promocional) e TROCA-DEMO-60 (troca, uso único).
+--   * Pedidos ENTREGUE distribuídos entre 10/11/2025 e 15/03/2026 para o
+--     gráfico de análise, mais 3 pedidos de controle que o gráfico NÃO
+--     deve contar: 05/11/2025 e 20/03/2026 (fora do período) e um CANCELADO.
+--
+-- Cupom da primeira compra do cliente novo (roteiro, seção 5):
+--   TROCA-DEMO-60 é um cupom de TROCA de R$ 60,00 sem cliente vinculado e
+--   com uso único. Cupons sem cliente são globais (Cupom.pertenceAoCliente),
+--   então ele aparece no carrinho do cliente cadastrado no vídeo e deixa de
+--   valer depois de usado.
+--
+-- Sugestão de carrinho para a primeira compra (endereço em SP):
+--   A O Farol das Runas        4 x R$ 39,00 = R$ 156,00
+--   B Céu de Bolso             2 x R$ 39,00 = R$  78,00
+--   C A Testemunha da Chuva    1 x R$ 49,00 = R$  49,00
+--   D Domingos na Livraria     1 x R$ 49,00 = R$  49,00
+--   E O Mapa do Vento          1 x R$ 54,00 = R$  54,00
+--   Subtotal R$ 386,00 + frete R$ 16,30 (SP R$ 10,00 + 9 x 0,35 kg x R$ 2,00)
+--   Total R$ 402,30 = cupom R$ 60,00 + cartões R$ 150,00 + R$ 150,00 + R$ 42,30
+--   Teste da regra RN0034: tentar R$ 5,00 em um dos cartões (deve ser recusado).
+-- ============================================================================
+
+BEGIN;
+
+-- ---------------------------------------------------------------- PRODUTOS
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (1, 'O Farol das Runas', 'Autor Demo 1.1', 'Editora Demo BookNexus', 2018, 144, 'Português', 'Uma aprendiz de cartógrafa descobre runas que mudam as rotas de navios.', 39.00, 100, 'Fantasia', 'Magia', 0.35, 'BNX-RNF-001', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (2, 'O Bosque das Marés', 'Autor Demo 1.2', 'Editora Demo BookNexus', 2019, 164, 'Português', 'Irmãos cruzam uma floresta inundada para devolver uma relíquia.', 44.00, 100, 'Fantasia', 'Aventura', 0.35, 'BNX-RNF-002', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (3, 'Guardiões de Vidro', 'Autor Demo 1.3', 'Editora Demo BookNexus', 2020, 184, 'Português', 'Em uma cidade de torres frágeis, um vidreiro aprende a criar guardiões.', 49.00, 100, 'Fantasia', 'Magia', 0.35, 'BNX-RNF-003', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (4, 'O Mapa do Vento', 'Autor Demo 1.4', 'Editora Demo BookNexus', 2021, 204, 'Português', 'Uma viajante segue um mapa encantado por ilhas suspensas.', 54.00, 100, 'Fantasia', 'Aventura', 0.35, 'BNX-RNF-004', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (5, 'A Biblioteca do Inverno', 'Autor Demo 1.5', 'Editora Demo BookNexus', 2022, 224, 'Português', 'Um bibliotecário encontra livros cujas histórias alteram as estações.', 59.00, 100, 'Fantasia', 'Magia', 0.35, 'BNX-RNF-005', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (6, 'Jardins de Pedra', 'Autor Demo 1.6', 'Editora Demo BookNexus', 2023, 244, 'Português', 'Uma jovem jardineira desperta estátuas esquecidas no reino.', 64.00, 100, 'Fantasia', 'Fábula', 0.35, 'BNX-RNF-006', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (7, 'O Sino do Crepúsculo', 'Autor Demo 1.7', 'Editora Demo BookNexus', 2024, 264, 'Português', 'Uma mensageira atravessa montanhas com a ajuda de um sino mágico.', 69.00, 100, 'Fantasia', 'Aventura', 0.35, 'BNX-RNF-007', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (8, 'A Ponte das Estrelas', 'Autor Demo 1.8', 'Editora Demo BookNexus', 2025, 284, 'Português', 'Duas pessoas de mundos vizinhos tentam reabrir uma passagem celeste.', 74.00, 100, 'Fantasia', 'Fábula', 0.35, 'BNX-RNF-008', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (9, 'Cartas do Porto', 'Autor Demo 2.1', 'Editora Demo BookNexus', 2018, 144, 'Português', 'Uma repórter reúne cartas anônimas para investigar o sumiço de um barco.', 39.00, 100, 'Mistério', 'Investigação', 0.35, 'BNX-RNF-009', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (10, 'O Arquivo sem Nome', 'Autor Demo 2.2', 'Editora Demo BookNexus', 2019, 164, 'Português', 'Fichas de um arquivo municipal apontam para um caso esquecido.', 44.00, 100, 'Mistério', 'Investigação', 0.35, 'BNX-RNF-010', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (11, 'A Testemunha da Chuva', 'Autor Demo 2.3', 'Editora Demo BookNexus', 2020, 184, 'Português', 'Uma testemunha desafia o relato oficial em uma vila durante as chuvas.', 49.00, 100, 'Mistério', 'Suspense', 0.35, 'BNX-RNF-011', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (12, 'O Último Quarto', 'Autor Demo 2.4', 'Editora Demo BookNexus', 2021, 204, 'Português', 'Uma detetive examina os registros de um hotel para explicar um desaparecimento.', 54.00, 100, 'Mistério', 'Suspense', 0.35, 'BNX-RNF-012', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (13, 'Sussurros no Trilho', 'Autor Demo 2.5', 'Editora Demo BookNexus', 2022, 224, 'Português', 'Passageiros ajudam uma jornalista a reconstituir o trajeto de um trem.', 59.00, 100, 'Mistério', 'Investigação', 0.35, 'BNX-RNF-013', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (14, 'As Chaves do Museu', 'Autor Demo 2.6', 'Editora Demo BookNexus', 2023, 244, 'Português', 'Um restaurador segue pistas depois do desaparecimento de uma pintura.', 64.00, 100, 'Mistério', 'Investigação', 0.35, 'BNX-RNF-014', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (15, 'O Retrato sem Data', 'Autor Demo 2.7', 'Editora Demo BookNexus', 2024, 264, 'Português', 'Uma fotografia leva uma investigadora a reexaminar um acidente antigo.', 69.00, 100, 'Mistério', 'Suspense', 0.35, 'BNX-RNF-015', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (16, 'Rua dos Relógios Parados', 'Autor Demo 2.8', 'Editora Demo BookNexus', 2025, 284, 'Português', 'Um relojoeiro reconstrói a rotina da rua para localizar um vizinho.', 74.00, 100, 'Mistério', 'Investigação', 0.35, 'BNX-RNF-016', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (17, 'Céu de Bolso', 'Autor Demo 3.1', 'Editora Demo BookNexus', 2018, 144, 'Português', 'Um guia de observação do céu noturno com exercícios para iniciantes.', 39.00, 100, 'Ciência', 'Astronomia', 0.35, 'BNX-RNF-017', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (18, 'Rios em Movimento', 'Autor Demo 3.2', 'Editora Demo BookNexus', 2019, 164, 'Português', 'Introdução aos rios e às espécies que vivem em suas margens.', 44.00, 100, 'Ciência', 'Ecologia', 0.35, 'BNX-RNF-018', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (19, 'Diário de uma Galáxia', 'Autor Demo 3.3', 'Editora Demo BookNexus', 2020, 184, 'Português', 'Explica como galáxias nascem a partir de observações astronômicas.', 49.00, 100, 'Ciência', 'Astronomia', 0.35, 'BNX-RNF-019', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (20, 'Pequenos Climas', 'Autor Demo 3.4', 'Editora Demo BookNexus', 2021, 204, 'Português', 'Mostra como árvores e ruas influenciam o clima de um bairro.', 54.00, 100, 'Ciência', 'Ecologia', 0.35, 'BNX-RNF-020', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (21, 'O Ofício de Medir', 'Autor Demo 3.5', 'Editora Demo BookNexus', 2022, 224, 'Português', 'Apresenta experimentos simples para entender medidas e incertezas.', 59.00, 100, 'Ciência', 'Divulgação científica', 0.35, 'BNX-RNF-021', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (22, 'Oceanos em Camadas', 'Autor Demo 3.6', 'Editora Demo BookNexus', 2023, 244, 'Português', 'Introdução ilustrada a correntes, profundidade e biodiversidade marinha.', 64.00, 100, 'Ciência', 'Ecologia', 0.35, 'BNX-RNF-022', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (23, 'De Onde Vem a Luz', 'Autor Demo 3.7', 'Editora Demo BookNexus', 2024, 264, 'Português', 'Apresenta estrelas e a luz que chega à Terra em linguagem introdutória.', 69.00, 100, 'Ciência', 'Astronomia', 0.35, 'BNX-RNF-023', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (24, 'Sementes em Viagem', 'Autor Demo 3.8', 'Editora Demo BookNexus', 2025, 284, 'Português', 'Explora como água, vento e animais espalham sementes.', 74.00, 100, 'Ciência', 'Ecologia', 0.35, 'BNX-RNF-024', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (25, 'Café na Rua do Sol', 'Autor Demo 4.1', 'Editora Demo BookNexus', 2018, 144, 'Português', 'Dois vizinhos restauram um café e descobrem interesses em comum.', 39.00, 100, 'Romance', 'Contemporâneo', 0.35, 'BNX-RNF-025', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (26, 'A Última Carta de Junho', 'Autor Demo 4.2', 'Editora Demo BookNexus', 2019, 164, 'Português', 'Cartas antigas reaproximam dois amigos após anos distantes.', 44.00, 100, 'Romance', 'Contemporâneo', 0.35, 'BNX-RNF-026', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (27, 'Domingos na Livraria', 'Autor Demo 4.3', 'Editora Demo BookNexus', 2020, 184, 'Português', 'Uma livreira e um professor disputam a escolha do clube de leitura.', 49.00, 100, 'Romance', 'Comédia romântica', 0.35, 'BNX-RNF-027', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (28, 'Entre Duas Estações', 'Autor Demo 4.4', 'Editora Demo BookNexus', 2021, 204, 'Português', 'Uma estudante revê um antigo amor durante viagens de trem.', 54.00, 100, 'Romance', 'Contemporâneo', 0.35, 'BNX-RNF-028', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (29, 'O Som de um Encontro', 'Autor Demo 4.5', 'Editora Demo BookNexus', 2022, 224, 'Português', 'Dois músicos precisam conciliar carreira e relacionamento.', 59.00, 100, 'Romance', 'Contemporâneo', 0.35, 'BNX-RNF-029', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (30, 'Rascunhos de Verão', 'Autor Demo 4.6', 'Editora Demo BookNexus', 2023, 244, 'Português', 'Uma desenhista e um escritor tentam terminar um projeto juntos.', 64.00, 100, 'Romance', 'Comédia romântica', 0.35, 'BNX-RNF-030', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (31, 'Bicicletas na Avenida', 'Autor Demo 4.7', 'Editora Demo BookNexus', 2024, 264, 'Português', 'Dois ciclistas se conhecem tentando recuperar uma encomenda.', 69.00, 100, 'Romance', 'Comédia romântica', 0.35, 'BNX-RNF-031', TRUE, '2025-10-01');
+INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (32, 'Sob o Mesmo Guarda-Chuva', 'Autor Demo 4.8', 'Editora Demo BookNexus', 2025, 284, 'Português', 'Uma chuva inesperada aproxima duas pessoas em uma cidade nova.', 74.00, 100, 'Romance', 'Contemporâneo', 0.35, 'BNX-RNF-032', TRUE, '2025-10-01');
+
+-- ---------------------------------------------------------------- CLIENTES
+INSERT INTO clientes (id, nome, cpf, email, genero, data_nascimento, inativado, ranking) VALUES (1, 'Lucas (Fantasia)', '70000000159', 'rn0044-01@booknexus.example', 'MASCULINO', '1995-01-01', FALSE, 0);
+INSERT INTO telefones (id, tipo, ddd, numero, cliente_id) VALUES (1, 'CELULAR', '11', '980001111', 1);
+INSERT INTO enderecos (id, apelido, tipo_logradouro, logradouro, numero, bairro, cidade, uf, cep, pais, endereco_cobranca, endereco_entrega, cliente_id) VALUES (1, 'Casa', 'RUA', 'Domingos de Morais', '1200', 'Vila Mariana', 'São Paulo', 'SP', '04010-100', 'Brasil', TRUE, TRUE, 1);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (1, 'MASTERCARD', '5914177763170669', 'LUCAS', '237', TRUE, 1);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (2, 'ELO', '6362074391500083', 'LUCAS', '722', FALSE, 1);
+INSERT INTO clientes (id, nome, cpf, email, genero, data_nascimento, inativado, ranking) VALUES (2, 'Maria (Mistério)', '70000000663', 'rn0044-06@booknexus.example', 'FEMININO', '1992-06-15', FALSE, 0);
+INSERT INTO telefones (id, tipo, ddd, numero, cliente_id) VALUES (2, 'CELULAR', '11', '980002222', 2);
+INSERT INTO enderecos (id, apelido, tipo_logradouro, logradouro, numero, bairro, cidade, uf, cep, pais, endereco_cobranca, endereco_entrega, cliente_id) VALUES (2, 'Casa', 'RUA', 'Teodoro Sampaio', '845', 'Pinheiros', 'São Paulo', 'SP', '05405-050', 'Brasil', TRUE, TRUE, 2);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (3, 'ELO', '6362636083778357', 'MARIA', '109', TRUE, 2);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (4, 'AMERICAN_EXPRESS', '373740681241584', 'MARIA', '4782', FALSE, 2);
+INSERT INTO clientes (id, nome, cpf, email, genero, data_nascimento, inativado, ranking) VALUES (3, 'Ana Souza', '51234000105', 'ana.souza@booknexus.example', 'FEMININO', '1998-03-22', FALSE, 0);
+INSERT INTO telefones (id, tipo, ddd, numero, cliente_id) VALUES (3, 'CELULAR', '19', '980003333', 3);
+INSERT INTO enderecos (id, apelido, tipo_logradouro, logradouro, numero, bairro, cidade, uf, cep, pais, endereco_cobranca, endereco_entrega, cliente_id) VALUES (3, 'Casa', 'RUA', 'Coronel Quirino', '310', 'Cambuí', 'Campinas', 'SP', '13025-000', 'Brasil', TRUE, TRUE, 3);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (5, 'AMERICAN_EXPRESS', '378344978690739', 'ANA SOUZA', '7915', TRUE, 3);
+INSERT INTO clientes (id, nome, cpf, email, genero, data_nascimento, inativado, ranking) VALUES (4, 'Bruno Lima', '51234000288', 'bruno.lima@booknexus.example', 'MASCULINO', '1990-11-08', FALSE, 0);
+INSERT INTO telefones (id, tipo, ddd, numero, cliente_id) VALUES (4, 'CELULAR', '21', '980004444', 4);
+INSERT INTO enderecos (id, apelido, tipo_logradouro, logradouro, numero, bairro, cidade, uf, cep, pais, endereco_cobranca, endereco_entrega, cliente_id) VALUES (4, 'Casa', 'RUA', 'Voluntários da Pátria', '77', 'Botafogo', 'Rio de Janeiro', 'RJ', '22270-000', 'Brasil', TRUE, TRUE, 4);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (6, 'VISA', '4662585178128659', 'BRUNO LIMA', '861', TRUE, 4);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (7, 'MASTERCARD', '5070499962283030', 'BRUNO LIMA', '601', FALSE, 4);
+INSERT INTO clientes (id, nome, cpf, email, genero, data_nascimento, inativado, ranking) VALUES (5, 'Carla Mendes', '51234000369', 'carla.mendes@booknexus.example', 'FEMININO', '1987-07-30', FALSE, 0);
+INSERT INTO telefones (id, tipo, ddd, numero, cliente_id) VALUES (5, 'CELULAR', '31', '980005555', 5);
+INSERT INTO enderecos (id, apelido, tipo_logradouro, logradouro, numero, bairro, cidade, uf, cep, pais, endereco_cobranca, endereco_entrega, cliente_id) VALUES (5, 'Casa', 'RUA', 'Pernambuco', '1020', 'Savassi', 'Belo Horizonte', 'MG', '30130-150', 'Brasil', TRUE, TRUE, 5);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (8, 'MASTERCARD', '5836859574890685', 'CARLA MENDES', '652', TRUE, 5);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (9, 'ELO', '6362288360759831', 'CARLA MENDES', '928', FALSE, 5);
+INSERT INTO clientes (id, nome, cpf, email, genero, data_nascimento, inativado, ranking) VALUES (6, 'Diego Rocha', '51234000440', 'diego.rocha@booknexus.example', 'MASCULINO', '2000-01-12', FALSE, 0);
+INSERT INTO telefones (id, tipo, ddd, numero, cliente_id) VALUES (6, 'CELULAR', '13', '980006666', 6);
+INSERT INTO enderecos (id, apelido, tipo_logradouro, logradouro, numero, bairro, cidade, uf, cep, pais, endereco_cobranca, endereco_entrega, cliente_id) VALUES (6, 'Casa', 'RUA', 'Ana Costa', '455', 'Gonzaga', 'Santos', 'SP', '11060-001', 'Brasil', TRUE, TRUE, 6);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (10, 'ELO', '6362675650889957', 'DIEGO ROCHA', '616', TRUE, 6);
+INSERT INTO clientes (id, nome, cpf, email, genero, data_nascimento, inativado, ranking) VALUES (7, 'Elisa Prado', '51234000520', 'elisa.prado@booknexus.example', 'FEMININO', '1994-09-05', FALSE, 0);
+INSERT INTO telefones (id, tipo, ddd, numero, cliente_id) VALUES (7, 'CELULAR', '41', '980007777', 7);
+INSERT INTO enderecos (id, apelido, tipo_logradouro, logradouro, numero, bairro, cidade, uf, cep, pais, endereco_cobranca, endereco_entrega, cliente_id) VALUES (7, 'Casa', 'RUA', 'Comendador Araújo', '600', 'Batel', 'Curitiba', 'PR', '80420-000', 'Brasil', TRUE, TRUE, 7);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (11, 'AMERICAN_EXPRESS', '379032892184017', 'ELISA PRADO', '8506', TRUE, 7);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (12, 'VISA', '4070434192541223', 'ELISA PRADO', '185', FALSE, 7);
+INSERT INTO clientes (id, nome, cpf, email, genero, data_nascimento, inativado, ranking) VALUES (8, 'Felipe Nunes', '51234000601', 'felipe.nunes@booknexus.example', 'MASCULINO', '1983-12-19', FALSE, 0);
+INSERT INTO telefones (id, tipo, ddd, numero, cliente_id) VALUES (8, 'CELULAR', '11', '980008888', 8);
+INSERT INTO enderecos (id, apelido, tipo_logradouro, logradouro, numero, bairro, cidade, uf, cep, pais, endereco_cobranca, endereco_entrega, cliente_id) VALUES (8, 'Casa', 'RUA', 'Ibirapuera', '2300', 'Moema', 'São Paulo', 'SP', '04028-001', 'Brasil', TRUE, TRUE, 8);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (13, 'VISA', '4824475771046562', 'FELIPE NUNES', '361', TRUE, 8);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (14, 'MASTERCARD', '5341483960306202', 'FELIPE NUNES', '915', FALSE, 8);
+INSERT INTO clientes (id, nome, cpf, email, genero, data_nascimento, inativado, ranking) VALUES (9, 'Gabriela Torres', '51234000792', 'gabriela.torres@booknexus.example', 'FEMININO', '1996-04-27', FALSE, 0);
+INSERT INTO telefones (id, tipo, ddd, numero, cliente_id) VALUES (9, 'CELULAR', '71', '980009999', 9);
+INSERT INTO enderecos (id, apelido, tipo_logradouro, logradouro, numero, bairro, cidade, uf, cep, pais, endereco_cobranca, endereco_entrega, cliente_id) VALUES (9, 'Casa', 'RUA', 'Sete de Setembro', '3500', 'Barra', 'Salvador', 'BA', '40140-110', 'Brasil', TRUE, TRUE, 9);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (15, 'MASTERCARD', '5278683873806951', 'GABRIELA TORRES', '836', TRUE, 9);
+INSERT INTO clientes (id, nome, cpf, email, genero, data_nascimento, inativado, ranking) VALUES (10, 'Henrique Alves', '51234000873', 'henrique.alves@booknexus.example', 'OUTRO', '1999-08-14', FALSE, 0);
+INSERT INTO telefones (id, tipo, ddd, numero, cliente_id) VALUES (10, 'CELULAR', '11', '980011110', 10);
+INSERT INTO enderecos (id, apelido, tipo_logradouro, logradouro, numero, bairro, cidade, uf, cep, pais, endereco_cobranca, endereco_entrega, cliente_id) VALUES (10, 'Casa', 'RUA', 'Tuiuti', '980', 'Tatuapé', 'São Paulo', 'SP', '03081-000', 'Brasil', TRUE, TRUE, 10);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (16, 'ELO', '6362604230411447', 'HENRIQUE ALVES', '775', TRUE, 10);
+INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_seguranca, preferencial, cliente_id) VALUES (17, 'AMERICAN_EXPRESS', '376942080939720', 'HENRIQUE ALVES', '3592', FALSE, 10);
+
+INSERT INTO chat_preferencias (cliente_id, favoritos, evitar) VALUES (1, 'Fantasia', ''), (2, 'Mistério', '');
+
+-- ---------------------------------------------------------------- CUPONS
+INSERT INTO cupons (id, codigo, tipo, valor, ativo, data_validade, quantidade_usos, maximo_usos, descricao, cliente_id) VALUES (1, 'PROMO10', 'PROMOCIONAL', 10.00, TRUE, '2027-12-31 23:59:59', 0, NULL, 'Cupom promocional de R$ 10,00 para qualquer cliente.', NULL);
+INSERT INTO cupons (id, codigo, tipo, valor, ativo, data_validade, quantidade_usos, maximo_usos, descricao, cliente_id) VALUES (2, 'TROCA-DEMO-60', 'TROCA', 60.00, TRUE, '2027-12-31 23:59:59', 0, 1, 'Cupom de troca de demonstração gerado pelo script de carga para a primeira compra do cliente novo (uso único).', NULL);
+
+-- ---------------------------------------------------------------- PEDIDOS
+-- Cada pedido: pagamento (cartões) -> pedido -> itens. Frete = tarifa da UF + R$ 2,00 por kg (0,35 kg/livro).
+
+-- Pedido 1: 05/11/2025 cliente 3 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (1, 'CARTAO_CREDITO', 'APROVADO', 199.10, 0.00, 199.10, '2025-11-05 14:30:00', '2025-11-05 14:35:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (1, 1, 5, 199.10, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (1, 3, 3, 1, 'ENTREGUE', '2025-11-05 14:30:00', 187.00, 0.00, 12.10, 199.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (1, 1, 21, 2, 59.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (2, 1, 23, 1, 69.00);
+
+-- Pedido 2: 13/11/2025 cliente 5 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (2, 'CARTAO_CREDITO', 'APROVADO', 179.10, 0.00, 179.10, '2025-11-13 15:59:00', '2025-11-13 16:04:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (2, 2, 8, 89.00, 1);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (3, 2, 9, 90.10, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (2, 5, 5, 2, 'ENTREGUE', '2025-11-13 15:59:00', 162.00, 0.00, 17.10, 179.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (3, 2, 16, 1, 74.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (4, 2, 1, 1, 39.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (5, 2, 3, 1, 49.00);
+
+-- Pedido 3: 13/11/2025 cliente 6 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (3, 'CARTAO_CREDITO', 'APROVADO', 129.40, 0.00, 129.40, '2025-11-13 18:37:00', '2025-11-13 18:42:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (4, 3, 10, 129.40, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (3, 6, 6, 3, 'ENTREGUE', '2025-11-13 18:37:00', 118.00, 0.00, 11.40, 129.40, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (6, 3, 4, 1, 54.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (7, 3, 30, 1, 64.00);
+
+-- Pedido 4: 15/11/2025 cliente 1 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (4, 'CARTAO_CREDITO', 'APROVADO', 129.40, 0.00, 129.40, '2025-11-15 12:54:00', '2025-11-15 12:59:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (5, 4, 1, 64.00, 3);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (6, 4, 2, 65.40, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (4, 1, 1, 4, 'ENTREGUE', '2025-11-15 12:54:00', 118.00, 0.00, 11.40, 129.40, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (8, 4, 3, 1, 49.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (9, 4, 7, 1, 69.00);
+
+-- Pedido 5: 16/11/2025 cliente 10 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (5, 'CARTAO_CREDITO', 'APROVADO', 154.40, 0.00, 154.40, '2025-11-16 16:06:00', '2025-11-16 16:11:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (7, 5, 16, 154.40, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (5, 10, 10, 5, 'ENTREGUE', '2025-11-16 16:06:00', 143.00, 0.00, 11.40, 154.40, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (10, 5, 16, 1, 74.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (11, 5, 15, 1, 69.00);
+
+-- Pedido 6: 20/11/2025 cliente 5 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (6, 'CARTAO_CREDITO', 'APROVADO', 154.40, 0.00, 154.40, '2025-11-20 18:32:00', '2025-11-20 18:37:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (8, 6, 8, 154.40, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (6, 5, 5, 6, 'ENTREGUE', '2025-11-20 18:32:00', 138.00, 0.00, 16.40, 154.40, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (12, 6, 14, 1, 64.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (13, 6, 16, 1, 74.00);
+
+-- Pedido 7: 26/11/2025 cliente 10 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (7, 'CARTAO_CREDITO', 'APROVADO', 119.40, 0.00, 119.40, '2025-11-26 09:24:00', '2025-11-26 09:29:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (9, 7, 16, 59.00, 2);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (10, 7, 17, 60.40, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (7, 10, 10, 7, 'ENTREGUE', '2025-11-26 09:24:00', 108.00, 0.00, 11.40, 119.40, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (14, 7, 12, 2, 54.00);
+
+-- Pedido 8: 27/11/2025 cliente 10 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (8, 'CARTAO_CREDITO', 'APROVADO', 89.40, 0.00, 89.40, '2025-11-27 10:29:00', '2025-11-27 10:34:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (11, 8, 16, 89.40, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (8, 10, 10, 8, 'ENTREGUE', '2025-11-27 10:29:00', 78.00, 0.00, 11.40, 89.40, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (15, 8, 1, 2, 39.00);
+
+-- Pedido 9: 27/11/2025 cliente 10 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (9, 'CARTAO_CREDITO', 'APROVADO', 149.10, 0.00, 149.10, '2025-11-27 21:06:00', '2025-11-27 21:11:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (12, 9, 16, 74.00, 1);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (13, 9, 17, 75.10, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (9, 10, 10, 9, 'ENTREGUE', '2025-11-27 21:06:00', 137.00, 0.00, 12.10, 149.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (16, 9, 2, 2, 44.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (17, 9, 27, 1, 49.00);
+
+-- Pedido 10: 01/12/2025 cliente 1 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (10, 'CARTAO_CREDITO', 'APROVADO', 209.10, 0.00, 209.10, '2025-12-01 21:59:00', '2025-12-01 22:04:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (14, 10, 1, 209.10, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (10, 1, 1, 10, 'ENTREGUE', '2025-12-01 21:59:00', 197.00, 0.00, 12.10, 209.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (18, 10, 6, 2, 64.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (19, 10, 7, 1, 69.00);
+
+-- Pedido 11: 03/12/2025 cliente 7 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (11, 'CARTAO_CREDITO', 'APROVADO', 167.40, 0.00, 167.40, '2025-12-03 10:58:00', '2025-12-03 11:03:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (15, 11, 11, 167.40, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (11, 7, 7, 11, 'ENTREGUE', '2025-12-03 10:58:00', 148.00, 0.00, 19.40, 167.40, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (20, 11, 32, 1, 74.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (21, 11, 8, 1, 74.00);
+
+-- Pedido 12: 04/12/2025 cliente 7 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (12, 'CARTAO_CREDITO', 'APROVADO', 87.70, 0.00, 87.70, '2025-12-04 21:02:00', '2025-12-04 21:07:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (16, 12, 11, 43.00, 2);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (17, 12, 12, 44.70, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (12, 7, 7, 12, 'ENTREGUE', '2025-12-04 21:02:00', 69.00, 0.00, 18.70, 87.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (22, 12, 7, 1, 69.00);
+
+-- Pedido 13: 05/12/2025 cliente 3 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (13, 'CARTAO_CREDITO', 'APROVADO', 69.70, 0.00, 69.70, '2025-12-05 14:19:00', '2025-12-05 14:24:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (18, 13, 5, 69.70, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (13, 3, 3, 13, 'ENTREGUE', '2025-12-05 14:19:00', 59.00, 0.00, 10.70, 69.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (23, 13, 21, 1, 59.00);
+
+-- Pedido 14: 05/12/2025 cliente 4 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (14, 'CARTAO_CREDITO', 'APROVADO', 69.70, 0.00, 69.70, '2025-12-05 17:58:00', '2025-12-05 18:03:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (19, 14, 6, 34.00, 1);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (20, 14, 7, 35.70, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (14, 4, 4, 14, 'ENTREGUE', '2025-12-05 17:58:00', 54.00, 0.00, 15.70, 69.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (24, 14, 20, 1, 54.00);
+
+-- Pedido 15: 06/12/2025 cliente 6 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (15, 'CARTAO_CREDITO', 'APROVADO', 223.80, 0.00, 223.80, '2025-12-06 14:50:00', '2025-12-06 14:55:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (21, 15, 10, 223.80, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (15, 6, 6, 15, 'ENTREGUE', '2025-12-06 14:50:00', 211.00, 0.00, 12.80, 223.80, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (25, 15, 29, 1, 59.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (26, 15, 2, 1, 44.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (27, 15, 4, 2, 54.00);
+
+-- Pedido 16: 06/12/2025 cliente 5 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (16, 'CARTAO_CREDITO', 'APROVADO', 169.10, 0.00, 169.10, '2025-12-06 17:13:00', '2025-12-06 17:18:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (22, 16, 8, 169.10, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (16, 5, 5, 16, 'ENTREGUE', '2025-12-06 17:13:00', 152.00, 0.00, 17.10, 169.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (28, 16, 6, 1, 64.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (29, 16, 26, 2, 44.00);
+
+-- Pedido 17: 09/12/2025 cliente 2 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (17, 'CARTAO_CREDITO', 'APROVADO', 54.70, 0.00, 54.70, '2025-12-09 17:55:00', '2025-12-09 18:00:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (23, 17, 3, 54.70, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (17, 2, 2, 17, 'ENTREGUE', '2025-12-09 17:55:00', 44.00, 0.00, 10.70, 54.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (30, 17, 10, 1, 44.00);
+
+-- Pedido 18: 10/12/2025 cliente 1 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (18, 'CARTAO_CREDITO', 'APROVADO', 209.10, 0.00, 209.10, '2025-12-10 21:50:00', '2025-12-10 21:55:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (24, 18, 1, 209.10, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (18, 1, 1, 18, 'ENTREGUE', '2025-12-10 21:50:00', 197.00, 0.00, 12.10, 209.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (31, 18, 8, 2, 74.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (32, 18, 3, 1, 49.00);
+
+-- Pedido 19: 14/12/2025 cliente 5 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (19, 'CARTAO_CREDITO', 'APROVADO', 69.70, 0.00, 69.70, '2025-12-14 17:10:00', '2025-12-14 17:15:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (25, 19, 8, 69.70, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (19, 5, 5, 19, 'ENTREGUE', '2025-12-14 17:10:00', 54.00, 0.00, 15.70, 69.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (33, 19, 20, 1, 54.00);
+
+-- Pedido 20: 15/12/2025 cliente 2 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (20, 'CARTAO_CREDITO', 'APROVADO', 59.70, 0.00, 59.70, '2025-12-15 11:43:00', '2025-12-15 11:48:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (26, 20, 3, 59.70, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (20, 2, 2, 20, 'ENTREGUE', '2025-12-15 11:43:00', 49.00, 0.00, 10.70, 59.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (34, 20, 11, 1, 49.00);
+
+-- Pedido 21: 21/12/2025 cliente 2 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (21, 'CARTAO_CREDITO', 'APROVADO', 179.10, 0.00, 179.10, '2025-12-21 18:41:00', '2025-12-21 18:46:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (27, 21, 3, 89.00, 1);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (28, 21, 4, 90.10, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (21, 2, 2, 21, 'ENTREGUE', '2025-12-21 18:41:00', 167.00, 0.00, 12.10, 179.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (35, 21, 12, 2, 54.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (36, 21, 13, 1, 59.00);
+
+-- Pedido 22: 22/12/2025 cliente 2 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (22, 'CARTAO_CREDITO', 'APROVADO', 204.10, 0.00, 204.10, '2025-12-22 16:51:00', '2025-12-22 16:56:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (29, 22, 3, 102.00, 1);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (30, 22, 4, 102.10, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (22, 2, 2, 22, 'ENTREGUE', '2025-12-22 16:51:00', 192.00, 0.00, 12.10, 204.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (37, 22, 13, 2, 59.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (38, 22, 16, 1, 74.00);
+
+-- Pedido 23: 25/12/2025 cliente 9 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (23, 'CARTAO_CREDITO', 'APROVADO', 74.70, 0.00, 74.70, '2025-12-25 21:20:00', '2025-12-25 21:25:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (31, 23, 15, 74.70, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (23, 9, 9, 23, 'ENTREGUE', '2025-12-25 21:20:00', 49.00, 0.00, 25.70, 74.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (39, 23, 11, 1, 49.00);
+
+-- Pedido 24: 27/12/2025 cliente 7 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (24, 'CARTAO_CREDITO', 'APROVADO', 152.40, 0.00, 152.40, '2025-12-27 14:10:00', '2025-12-27 14:15:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (32, 24, 11, 76.00, 1);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (33, 24, 12, 76.40, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (24, 7, 7, 24, 'ENTREGUE', '2025-12-27 14:10:00', 133.00, 0.00, 19.40, 152.40, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (40, 24, 15, 1, 69.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (41, 24, 6, 1, 64.00);
+
+-- Pedido 25: 30/12/2025 cliente 7 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (25, 'CARTAO_CREDITO', 'APROVADO', 207.10, 0.00, 207.10, '2025-12-30 15:51:00', '2025-12-30 15:56:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (34, 25, 11, 207.10, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (25, 7, 7, 25, 'ENTREGUE', '2025-12-30 15:51:00', 187.00, 0.00, 20.10, 207.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (42, 25, 29, 1, 59.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (43, 25, 22, 1, 64.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (44, 25, 6, 1, 64.00);
+
+-- Pedido 26: 05/01/2026 cliente 10 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (26, 'CARTAO_CREDITO', 'APROVADO', 189.10, 0.00, 189.10, '2026-01-05 11:16:00', '2026-01-05 11:21:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (35, 26, 16, 189.10, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (26, 10, 10, 26, 'ENTREGUE', '2026-01-05 11:16:00', 177.00, 0.00, 12.10, 189.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (45, 26, 15, 1, 69.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (46, 26, 12, 2, 54.00);
+
+-- Pedido 27: 05/01/2026 cliente 5 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (27, 'CARTAO_CREDITO', 'APROVADO', 184.10, 0.00, 184.10, '2026-01-05 17:12:00', '2026-01-05 17:17:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (36, 27, 8, 92.00, 1);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (37, 27, 9, 92.10, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (27, 5, 5, 27, 'ENTREGUE', '2026-01-05 17:12:00', 167.00, 0.00, 17.10, 184.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (47, 27, 13, 2, 59.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (48, 27, 19, 1, 49.00);
+
+-- Pedido 28: 06/01/2026 cliente 1 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (28, 'CARTAO_CREDITO', 'APROVADO', 288.80, 0.00, 288.80, '2026-01-06 17:20:00', '2026-01-06 17:25:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (38, 28, 1, 288.80, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (28, 1, 1, 28, 'ENTREGUE', '2026-01-06 17:20:00', 276.00, 0.00, 12.80, 288.80, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (49, 28, 8, 3, 74.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (50, 28, 4, 1, 54.00);
+
+-- Pedido 29: 09/01/2026 cliente 5 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (29, 'CARTAO_CREDITO', 'APROVADO', 218.80, 0.00, 218.80, '2026-01-09 12:24:00', '2026-01-09 12:29:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (39, 29, 8, 218.80, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (29, 5, 5, 29, 'ENTREGUE', '2026-01-09 12:24:00', 201.00, 0.00, 17.80, 218.80, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (51, 29, 4, 2, 54.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (52, 29, 9, 1, 39.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (53, 29, 28, 1, 54.00);
+
+-- Pedido 30: 09/01/2026 cliente 2 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (30, 'CARTAO_CREDITO', 'APROVADO', 59.70, 0.00, 59.70, '2026-01-09 20:58:00', '2026-01-09 21:03:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (40, 30, 3, 29.00, 2);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (41, 30, 4, 30.70, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (30, 2, 2, 30, 'ENTREGUE', '2026-01-09 20:58:00', 49.00, 0.00, 10.70, 59.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (54, 30, 11, 1, 49.00);
+
+-- Pedido 31: 15/01/2026 cliente 5 CANCELADO
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (31, 'CARTAO_CREDITO', 'CANCELADO', 224.10, 0.00, 224.10, '2026-01-15 16:00:00', NULL, NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (42, 31, 8, 112.00, 2);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (43, 31, 9, 112.10, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (31, 5, 5, 31, 'CANCELADO', '2026-01-15 16:00:00', 207.00, 0.00, 17.10, 224.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (55, 31, 7, 3, 69.00);
+
+-- Pedido 32: 17/01/2026 cliente 7 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (32, 'CARTAO_CREDITO', 'APROVADO', 62.70, 0.00, 62.70, '2026-01-17 11:34:00', '2026-01-17 11:39:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (44, 32, 11, 31.00, 3);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (45, 32, 12, 31.70, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (32, 7, 7, 32, 'ENTREGUE', '2026-01-17 11:34:00', 44.00, 0.00, 18.70, 62.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (56, 32, 10, 1, 44.00);
+
+-- Pedido 33: 20/01/2026 cliente 3 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (33, 'CARTAO_CREDITO', 'APROVADO', 79.70, 0.00, 79.70, '2026-01-20 16:13:00', '2026-01-20 16:18:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (46, 33, 5, 79.70, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (33, 3, 3, 33, 'ENTREGUE', '2026-01-20 16:13:00', 69.00, 0.00, 10.70, 79.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (57, 33, 15, 1, 69.00);
+
+-- Pedido 34: 23/01/2026 cliente 5 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (34, 'CARTAO_CREDITO', 'APROVADO', 229.10, 0.00, 229.10, '2026-01-23 13:54:00', '2026-01-23 13:59:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (47, 34, 8, 114.00, 1);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (48, 34, 9, 115.10, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (34, 5, 5, 34, 'ENTREGUE', '2026-01-23 13:54:00', 212.00, 0.00, 17.10, 229.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (58, 34, 16, 1, 74.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (59, 34, 31, 1, 69.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (60, 34, 7, 1, 69.00);
+
+-- Pedido 35: 23/01/2026 cliente 4 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (35, 'CARTAO_CREDITO', 'APROVADO', 174.10, 0.00, 174.10, '2026-01-23 15:21:00', '2026-01-23 15:26:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (49, 35, 6, 174.10, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (35, 4, 4, 35, 'ENTREGUE', '2026-01-23 15:21:00', 157.00, 0.00, 17.10, 174.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (61, 35, 13, 1, 59.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (62, 35, 2, 1, 44.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (63, 35, 4, 1, 54.00);
+
+-- Pedido 36: 24/01/2026 cliente 10 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (36, 'CARTAO_CREDITO', 'APROVADO', 79.70, 0.00, 79.70, '2026-01-24 21:50:00', '2026-01-24 21:55:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (50, 36, 16, 79.70, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (36, 10, 10, 36, 'ENTREGUE', '2026-01-24 21:50:00', 69.00, 0.00, 10.70, 79.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (64, 36, 15, 1, 69.00);
+
+-- Pedido 37: 28/01/2026 cliente 8 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (37, 'CARTAO_CREDITO', 'APROVADO', 278.80, 0.00, 278.80, '2026-01-28 12:54:00', '2026-01-28 12:59:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (51, 37, 13, 139.00, 1);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (52, 37, 14, 139.80, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (37, 8, 8, 37, 'ENTREGUE', '2026-01-28 12:54:00', 266.00, 0.00, 12.80, 278.80, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (65, 37, 31, 2, 69.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (66, 37, 6, 2, 64.00);
+
+-- Pedido 38: 03/02/2026 cliente 3 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (38, 'CARTAO_CREDITO', 'APROVADO', 219.10, 0.00, 219.10, '2026-02-03 17:23:00', '2026-02-03 17:28:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (53, 38, 5, 219.10, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (38, 3, 3, 38, 'ENTREGUE', '2026-02-03 17:23:00', 207.00, 0.00, 12.10, 219.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (67, 38, 31, 1, 69.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (68, 38, 22, 1, 64.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (69, 38, 8, 1, 74.00);
+
+-- Pedido 39: 12/02/2026 cliente 2 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (39, 'CARTAO_CREDITO', 'APROVADO', 99.40, 0.00, 99.40, '2026-02-12 10:42:00', '2026-02-12 10:47:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (54, 39, 3, 99.40, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (39, 2, 2, 39, 'ENTREGUE', '2026-02-12 10:42:00', 88.00, 0.00, 11.40, 99.40, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (70, 39, 9, 1, 39.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (71, 39, 11, 1, 49.00);
+
+-- Pedido 40: 13/02/2026 cliente 10 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (40, 'CARTAO_CREDITO', 'APROVADO', 164.10, 0.00, 164.10, '2026-02-13 14:59:00', '2026-02-13 15:04:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (55, 40, 16, 164.10, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (40, 10, 10, 40, 'ENTREGUE', '2026-02-13 14:59:00', 152.00, 0.00, 12.10, 164.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (72, 40, 28, 1, 54.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (73, 40, 11, 2, 49.00);
+
+-- Pedido 41: 14/02/2026 cliente 8 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (41, 'CARTAO_CREDITO', 'APROVADO', 79.70, 0.00, 79.70, '2026-02-14 10:49:00', '2026-02-14 10:54:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (56, 41, 13, 39.00, 3);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (57, 41, 14, 40.70, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (41, 8, 8, 41, 'ENTREGUE', '2026-02-14 10:49:00', 69.00, 0.00, 10.70, 79.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (74, 41, 23, 1, 69.00);
+
+-- Pedido 42: 14/02/2026 cliente 10 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (42, 'CARTAO_CREDITO', 'APROVADO', 223.80, 0.00, 223.80, '2026-02-14 15:21:00', '2026-02-14 15:26:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (58, 42, 16, 223.80, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (42, 10, 10, 42, 'ENTREGUE', '2026-02-14 15:21:00', 211.00, 0.00, 12.80, 223.80, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (75, 42, 18, 2, 44.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (76, 42, 28, 1, 54.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (77, 42, 23, 1, 69.00);
+
+-- Pedido 43: 18/02/2026 cliente 5 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (43, 'CARTAO_CREDITO', 'APROVADO', 303.50, 0.00, 303.50, '2026-02-18 15:21:00', '2026-02-18 15:26:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (59, 43, 8, 303.50, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (43, 5, 5, 43, 'ENTREGUE', '2026-02-18 15:21:00', 285.00, 0.00, 18.50, 303.50, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (78, 43, 23, 2, 69.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (79, 43, 9, 1, 39.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (80, 43, 20, 2, 54.00);
+
+-- Pedido 44: 18/02/2026 cliente 9 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (44, 'CARTAO_CREDITO', 'APROVADO', 84.70, 0.00, 84.70, '2026-02-18 20:03:00', '2026-02-18 20:08:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (60, 44, 15, 84.70, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (44, 9, 9, 44, 'ENTREGUE', '2026-02-18 20:03:00', 59.00, 0.00, 25.70, 84.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (81, 44, 13, 1, 59.00);
+
+-- Pedido 45: 21/02/2026 cliente 7 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (45, 'CARTAO_CREDITO', 'APROVADO', 261.80, 0.00, 261.80, '2026-02-21 20:17:00', '2026-02-21 20:22:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (61, 45, 11, 130.00, 2);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (62, 45, 12, 131.80, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (45, 7, 7, 45, 'ENTREGUE', '2026-02-21 20:17:00', 241.00, 0.00, 20.80, 261.80, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (82, 45, 12, 1, 54.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (83, 45, 29, 1, 59.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (84, 45, 6, 2, 64.00);
+
+-- Pedido 46: 24/02/2026 cliente 10 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (46, 'CARTAO_CREDITO', 'APROVADO', 204.10, 0.00, 204.10, '2026-02-24 12:25:00', '2026-02-24 12:30:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (63, 46, 16, 204.10, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (46, 10, 10, 46, 'ENTREGUE', '2026-02-24 12:25:00', 192.00, 0.00, 12.10, 204.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (85, 46, 24, 1, 74.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (86, 46, 30, 1, 64.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (87, 46, 12, 1, 54.00);
+
+-- Pedido 47: 26/02/2026 cliente 5 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (47, 'CARTAO_CREDITO', 'APROVADO', 54.70, 0.00, 54.70, '2026-02-26 10:57:00', '2026-02-26 11:02:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (64, 47, 8, 54.70, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (47, 5, 5, 47, 'ENTREGUE', '2026-02-26 10:57:00', 39.00, 0.00, 15.70, 54.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (88, 47, 1, 1, 39.00);
+
+-- Pedido 48: 26/02/2026 cliente 7 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (48, 'CARTAO_CREDITO', 'APROVADO', 57.70, 0.00, 57.70, '2026-02-26 13:54:00', '2026-02-26 13:59:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (65, 48, 11, 28.00, 2);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (66, 48, 12, 29.70, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (48, 7, 7, 48, 'ENTREGUE', '2026-02-26 13:54:00', 39.00, 0.00, 18.70, 57.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (89, 48, 17, 1, 39.00);
+
+-- Pedido 49: 26/02/2026 cliente 5 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (49, 'CARTAO_CREDITO', 'APROVADO', 253.80, 0.00, 253.80, '2026-02-26 20:26:00', '2026-02-26 20:31:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (67, 49, 8, 126.00, 2);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (68, 49, 9, 127.80, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (49, 5, 5, 49, 'ENTREGUE', '2026-02-26 20:26:00', 236.00, 0.00, 17.80, 253.80, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (90, 49, 16, 1, 74.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (91, 49, 24, 1, 74.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (92, 49, 10, 2, 44.00);
+
+-- Pedido 50: 27/02/2026 cliente 10 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (50, 'CARTAO_CREDITO', 'APROVADO', 164.10, 0.00, 164.10, '2026-02-27 17:26:00', '2026-02-27 17:31:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (69, 50, 16, 82.00, 1);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (70, 50, 17, 82.10, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (50, 10, 10, 50, 'ENTREGUE', '2026-02-27 17:26:00', 152.00, 0.00, 12.10, 164.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (93, 50, 24, 1, 74.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (94, 50, 9, 2, 39.00);
+
+-- Pedido 51: 01/03/2026 cliente 1 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (51, 'CARTAO_CREDITO', 'APROVADO', 199.10, 0.00, 199.10, '2026-03-01 21:00:00', '2026-03-01 21:05:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (71, 51, 1, 99.00, 2);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (72, 51, 2, 100.10, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (51, 1, 1, 51, 'ENTREGUE', '2026-03-01 21:00:00', 187.00, 0.00, 12.10, 199.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (95, 51, 6, 2, 64.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (96, 51, 5, 1, 59.00);
+
+-- Pedido 52: 03/03/2026 cliente 7 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (52, 'CARTAO_CREDITO', 'APROVADO', 57.70, 0.00, 57.70, '2026-03-03 21:41:00', '2026-03-03 21:46:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (73, 52, 11, 57.70, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (52, 7, 7, 52, 'ENTREGUE', '2026-03-03 21:41:00', 39.00, 0.00, 18.70, 57.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (97, 52, 17, 1, 39.00);
+
+-- Pedido 53: 07/03/2026 cliente 4 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (53, 'CARTAO_CREDITO', 'APROVADO', 184.10, 0.00, 184.10, '2026-03-07 12:31:00', '2026-03-07 12:36:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (74, 53, 6, 184.10, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (53, 4, 4, 53, 'ENTREGUE', '2026-03-07 12:31:00', 167.00, 0.00, 17.10, 184.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (98, 53, 11, 1, 49.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (99, 53, 13, 2, 59.00);
+
+-- Pedido 54: 08/03/2026 cliente 6 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (54, 'CARTAO_CREDITO', 'APROVADO', 49.70, 0.00, 49.70, '2026-03-08 10:11:00', '2026-03-08 10:16:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (75, 54, 10, 49.70, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (54, 6, 6, 54, 'ENTREGUE', '2026-03-08 10:11:00', 39.00, 0.00, 10.70, 49.70, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (100, 54, 1, 1, 39.00);
+
+-- Pedido 55: 08/03/2026 cliente 1 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (55, 'CARTAO_CREDITO', 'APROVADO', 194.10, 0.00, 194.10, '2026-03-08 20:33:00', '2026-03-08 20:38:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (76, 55, 1, 194.10, 3);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (55, 1, 1, 55, 'ENTREGUE', '2026-03-08 20:33:00', 182.00, 0.00, 12.10, 194.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (101, 55, 8, 1, 74.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (102, 55, 5, 1, 59.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (103, 55, 3, 1, 49.00);
+
+-- Pedido 56: 10/03/2026 cliente 9 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (56, 'CARTAO_CREDITO', 'APROVADO', 209.10, 0.00, 209.10, '2026-03-10 15:13:00', '2026-03-10 15:18:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (77, 56, 15, 209.10, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (56, 9, 9, 56, 'ENTREGUE', '2026-03-10 15:13:00', 182.00, 0.00, 27.10, 209.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (104, 56, 22, 2, 64.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (105, 56, 20, 1, 54.00);
+
+-- Pedido 57: 12/03/2026 cliente 2 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (57, 'CARTAO_CREDITO', 'APROVADO', 164.10, 0.00, 164.10, '2026-03-12 12:45:00', '2026-03-12 12:50:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (78, 57, 3, 164.10, 1);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (57, 2, 2, 57, 'ENTREGUE', '2026-03-12 12:45:00', 152.00, 0.00, 12.10, 164.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (106, 57, 10, 1, 44.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (107, 57, 12, 2, 54.00);
+
+-- Pedido 58: 15/03/2026 cliente 10 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (58, 'CARTAO_CREDITO', 'APROVADO', 253.80, 0.00, 253.80, '2026-03-15 20:09:00', '2026-03-15 20:14:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (79, 58, 16, 126.00, 3);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (80, 58, 17, 127.80, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (58, 10, 10, 58, 'ENTREGUE', '2026-03-15 20:09:00', 241.00, 0.00, 12.80, 253.80, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (108, 58, 32, 1, 74.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (109, 58, 3, 2, 49.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (110, 58, 15, 1, 69.00);
+
+-- Pedido 59: 20/03/2026 cliente 4 ENTREGUE
+INSERT INTO pagamentos (id, forma_pagamento, status, valor_original, valor_desconto, valor_pago, data_criacao, data_confirmacao, motivo_rejeicao) VALUES (59, 'CARTAO_CREDITO', 'APROVADO', 229.10, 0.00, 229.10, '2026-03-20 10:15:00', '2026-03-20 10:20:00', NULL);
+INSERT INTO pagamento_cartoes (id, pagamento_id, cartao_id, valor_pago, parcelas) VALUES (81, 59, 6, 229.10, 2);
+INSERT INTO pedidos (id, cliente_id, endereco_entrega_id, pagamento_id, status, data_criacao, subtotal, desconto_promocional, valor_frete, valor_total, codigo_cupom_promocional) VALUES (59, 4, 4, 59, 'ENTREGUE', '2026-03-20 10:15:00', 212.00, 0.00, 17.10, 229.10, NULL);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (111, 59, 30, 1, 64.00);
+INSERT INTO itens_pedido (id, pedido_id, produto_id, quantidade, preco_unitario) VALUES (112, 59, 32, 2, 74.00);
+
+-- ---------------------------------------------------------------- SEQUÊNCIAS
+SELECT setval(pg_get_serial_sequence('produtos', 'id'), (SELECT MAX(id) FROM produtos));
+SELECT setval(pg_get_serial_sequence('clientes', 'id'), (SELECT MAX(id) FROM clientes));
+SELECT setval(pg_get_serial_sequence('telefones', 'id'), (SELECT MAX(id) FROM telefones));
+SELECT setval(pg_get_serial_sequence('enderecos', 'id'), (SELECT MAX(id) FROM enderecos));
+SELECT setval(pg_get_serial_sequence('cartoes_credito', 'id'), (SELECT MAX(id) FROM cartoes_credito));
+SELECT setval(pg_get_serial_sequence('cupons', 'id'), (SELECT MAX(id) FROM cupons));
+SELECT setval(pg_get_serial_sequence('pagamentos', 'id'), (SELECT MAX(id) FROM pagamentos));
+SELECT setval(pg_get_serial_sequence('pagamento_cartoes', 'id'), (SELECT MAX(id) FROM pagamento_cartoes));
+SELECT setval(pg_get_serial_sequence('pedidos', 'id'), (SELECT MAX(id) FROM pedidos));
+SELECT setval(pg_get_serial_sequence('itens_pedido', 'id'), (SELECT MAX(id) FROM itens_pedido));
+
+COMMIT;
+
+-- ----------------------------------------------------------------------------
+-- Conferência (opcional): vendas ENTREGUE por mês e categoria no período.
+-- O gráfico também rateia o frete de cada pedido entre os itens.
+-- ----------------------------------------------------------------------------
+-- SELECT to_char(p.data_criacao, 'YYYY-MM') AS mes, pr.genero,
+--        SUM(i.quantidade * i.preco_unitario) AS valor_itens
+-- FROM pedidos p
+-- JOIN itens_pedido i ON i.pedido_id = p.id
+-- JOIN produtos pr ON pr.id = i.produto_id
+-- WHERE p.status = 'ENTREGUE'
+--   AND p.data_criacao BETWEEN '2025-11-10 00:00:00' AND '2026-03-15 23:59:59'
+-- GROUP BY 1, 2 ORDER BY 1, 2;

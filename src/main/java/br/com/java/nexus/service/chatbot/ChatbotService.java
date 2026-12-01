@@ -31,7 +31,8 @@ public class ChatbotService {
     private static final String VERSAO_CATALOGO = "booknexus-catalogo-v1";
     private static final EnumSet<StatusPedido> COMPRAS = EnumSet.of(
             StatusPedido.APROVADO, StatusPedido.EM_TRANSPORTE, StatusPedido.ENTREGUE,
-            StatusPedido.EM_TROCA, StatusPedido.TROCA_AUTORIZADA, StatusPedido.TROCA_RECUSADA);
+            StatusPedido.EM_TROCA, StatusPedido.TROCA_AUTORIZADA, StatusPedido.TROCA_RECUSADA,
+            StatusPedido.TROCADO);
 
     private final ClienteRepository clientes;
     private final ProdutoRepository produtos;

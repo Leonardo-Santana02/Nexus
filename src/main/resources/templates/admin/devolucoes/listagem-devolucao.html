@@ -60,7 +60,7 @@
             <article class="admin-kpi">
                 <i class="bi bi-hourglass-split orange"></i>
                 <div>
-                    <span>Em análise</span>
+                    <span>Em troca</span>
                     <strong th:text="${pendentes != null ? pendentes : 0}">0</strong>
                 </div>
             </article>
@@ -70,6 +70,14 @@
                 <div>
                     <span>Trocas autorizadas</span>
                     <strong th:text="${autorizadas != null ? autorizadas : 0}">0</strong>
+                </div>
+            </article>
+
+            <article class="admin-kpi">
+                <i class="bi bi-box-seam green"></i>
+                <div>
+                    <span>Trocados</span>
+                    <strong th:text="${trocados != null ? trocados : 0}">0</strong>
                 </div>
             </article>
 
@@ -89,9 +97,7 @@
         <section class="panel admin-table-panel return-list-panel">
 
             <!-- Toolbar com filtros -->
-            <form class="table-toolbar return-toolbar"
-                  method="get"
-                  th:action="@{/admin/devolucoes}">
+            <form class="table-toolbar return-toolbar" method="get" th:action="@{/admin/devolucoes}">
 
                 <label class="admin-search">
                     <i class="bi bi-search"></i>
@@ -104,18 +110,14 @@
 
                 <div class="filter-pills" aria-label="Filtrar devoluções">
 
-                    <a th:href="@{/admin/devolucoes}"
-                       th:classappend="${statusSelecionado == null} ? 'active'"
-                       style="text-decoration: none;">
+                    <a th:href="@{/admin/devolucoes}" th:classappend="${statusSelecionado == null} ? 'active'" style="text-decoration: none;">
                         <button type="button"
                                 th:classappend="${statusSelecionado == null} ? 'active'">
                             Todas
                         </button>
                     </a>
 
-                    <a th:each="s : ${statusDisponiveis}"
-                       th:href="@{/admin/devolucoes(status=${s})}"
-                       style="text-decoration: none;">
+                    <a th:each="s : ${statusDisponiveis}" th:href="@{/admin/devolucoes(status=${s})}" style="text-decoration: none;">
                         <button type="button"
                                 th:classappend="${statusSelecionado != null and statusSelecionado == s} ? 'active'"
                                 th:text="${s.descricao}">
@@ -128,9 +130,7 @@
 
             <!-- Tabela -->
             <div class="table-scroll">
-
                 <table class="admin-table returns-table">
-
                     <thead>
                     <tr>
                         <th>Solicitação</th>
@@ -143,7 +143,6 @@
                         <th aria-label="Ações"></th>
                     </tr>
                     </thead>
-
                     <tbody>
 
                     <!-- Estado vazio -->
@@ -168,7 +167,8 @@
                             </strong>
                             <small th:switch="${devolucao.pedido.status.name()}">
                                 <span th:case="'EM_TROCA'">Aguardando análise</span>
-                                <span th:case="'TROCA_AUTORIZADA'">Troca autorizada</span>
+                                <span th:case="'TROCA_AUTORIZADA'">Aguardando recebimento</span>
+                                <span th:case="'TROCADO'">Troca concluída</span>
                                 <span th:case="'TROCA_RECUSADA'">Troca recusada</span>
                                 <span th:case="*">Solicitação de devolução</span>
                             </small>
@@ -256,12 +256,17 @@
 
                                 <span th:case="'EM_TROCA'" class="admin-status processing">
                                     <i class="bi bi-hourglass-split"></i>
-                                    Em análise
+                                    Em troca
                                 </span>
 
                                 <span th:case="'TROCA_AUTORIZADA'" class="admin-status authorized">
                                     <i class="bi bi-check2-circle"></i>
                                     Troca autorizada
+                                </span>
+
+                                <span th:case="'TROCADO'" class="admin-status active">
+                                    <i class="bi bi-check-circle-fill"></i>
+                                    Trocado
                                 </span>
 
                                 <span th:case="'TROCA_RECUSADA'" class="admin-status inactive">

@@ -83,6 +83,10 @@
                         <i class="bi bi-x-octagon-fill"></i> Troca recusada
                     </span>
 
+                    <span th:case="'TROCADO'" class="admin-status active">
+                        <i class="bi bi-box-seam"></i> Trocado
+                    </span>
+
                     <span th:case="'CANCELADO'" class="admin-status inactive">
                         <i class="bi bi-x-circle-fill"></i> Cancelado
                     </span>
@@ -143,7 +147,9 @@
                                       or pedido.status.name() == 'EM_TRANSPORTE'
                                       or pedido.status.name() == 'ENTREGUE'
                                       or pedido.status.name() == 'EM_TROCA'
-                                      or pedido.status.name() == 'TROCA_AUTORIZADA')
+                                      or pedido.status.name() == 'TROCA_AUTORIZADA'
+                                      or pedido.status.name() == 'TROCA_RECUSADA'
+                                      or pedido.status.name() == 'TROCADO')
                                     ? 'done' : ''}">
                 <span>
                     <i class="bi bi-credit-card-fill"></i>
@@ -167,7 +173,9 @@
                                     and (pedido.status.name() == 'EM_TRANSPORTE'
                                       or pedido.status.name() == 'ENTREGUE'
                                       or pedido.status.name() == 'EM_TROCA'
-                                      or pedido.status.name() == 'TROCA_AUTORIZADA')
+                                      or pedido.status.name() == 'TROCA_AUTORIZADA'
+                                      or pedido.status.name() == 'TROCA_RECUSADA'
+                                      or pedido.status.name() == 'TROCADO')
                                     ? 'done' : ''}">
                 <span>
                     <i class="bi bi-truck"></i>
@@ -184,7 +192,9 @@
                  th:classappend="${pedido.status != null
                                     and (pedido.status.name() == 'ENTREGUE'
                                       or pedido.status.name() == 'EM_TROCA'
-                                      or pedido.status.name() == 'TROCA_AUTORIZADA')
+                                      or pedido.status.name() == 'TROCA_AUTORIZADA'
+                                      or pedido.status.name() == 'TROCA_RECUSADA'
+                                      or pedido.status.name() == 'TROCADO')
                                     ? 'done' : ''}">
                 <span>
                     <i class="bi bi-house-check-fill"></i>
@@ -403,6 +413,7 @@
                                      or pedido.status.name() == 'CANCELADO'
                                      or pedido.status.name() == 'TROCA_RECUSADA'
                                      or pedido.status.name() == 'TROCA_AUTORIZADA'
+                                     or pedido.status.name() == 'TROCADO'
                                      or pedido.status.name() == 'EM_TROCA'}"
                                class="prototype-card-note"
                                style="margin: 0;">

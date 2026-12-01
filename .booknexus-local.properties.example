@@ -1,0 +1,15 @@
+# Configuração local do BookNexus (exemplo).
+# Copie para ".booknexus-local.properties" na raiz do projeto e preencha.
+# O arquivo copiado é ignorado pelo Git: nunca versione senhas reais.
+#
+# Variáveis de ambiente têm prioridade sobre este arquivo:
+#   BOOKNEXUS_DB_URL, BOOKNEXUS_DB_USER, BOOKNEXUS_DB_PASSWORD,
+#   BOOKNEXUS_CHAT_ENDPOINT, BOOKNEXUS_CHAT_MODEL, BOOKNEXUS_CHAT_TIMEOUT
+
+# Senha do usuário do PostgreSQL (usuário padrão: postgres; banco padrão: booknexus)
+booknexus.local.db-password=TROQUE_PELA_SUA_SENHA
+
+# Chatbot: servidor local do llama.cpp (sem chave de API; nada sai da máquina).
+# O script chatbot\iniciar-modelo.ps1 atualiza estas duas linhas automaticamente.
+booknexus.local.chat-endpoint=http://127.0.0.1:8081/v1/chat/completions
+booknexus.local.chat-model=booknexus-qwen-base

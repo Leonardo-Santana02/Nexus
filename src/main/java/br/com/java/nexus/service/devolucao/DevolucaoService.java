@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,14 +38,13 @@ public class DevolucaoService {
 
     private static final Logger logger = LoggerFactory.getLogger(DevolucaoService.class);
 
-    private static final List<StatusPedido> STATUS_DEVOLUCAO_ATIVA = List.of(StatusPedido.EM_TROCA, StatusPedido.TROCA_AUTORIZADA, StatusPedido.EM_TRANSPORTE);
+    private static final List<StatusPedido> STATUS_DEVOLUCAO_ATIVA = List.of(StatusPedido.EM_TROCA, StatusPedido.TROCA_AUTORIZADA);
 
     private final DevolucaoRepository devolucaoRepository;
     private final PedidoRepository pedidoRepository;
     private final ClienteRepository clienteRepository;
     private final PedidoService pedidoService;
     private final CupomService cupomService;
-
 
     public DevolucaoService(DevolucaoRepository devolucaoRepository,
                             PedidoRepository pedidoRepository,
@@ -60,16 +60,22 @@ public class DevolucaoService {
     }
 
 
+    /**
+     * Troca parcial: o cliente escolhe os itens e, para cada um, quantas
+     * unidades quer trocar (ex.: 1 das 4 unidades compradas).
+     *
+     * @param quantidadesPorItem id do ItemPedido -> quantidade a trocar
+     */
     @Transactional
     public Devolucao solicitarDevolucao(Long pedidoId,
                                         Long clienteId,
-                                        List<Long> itensPedidoIds,
+                                        Map<Long, Integer> quantidadesPorItem,
                                         MotivoDevolucao motivo,
                                         String justificativa) {
 
         validarIdsObrigatorios(pedidoId, clienteId, motivo);
 
-        if (itensPedidoIds == null || itensPedidoIds.isEmpty()) {
+        if (quantidadesPorItem == null || quantidadesPorItem.isEmpty()) {
             throw new ValidacaoException("Selecione ao menos um item para devolução.");
         }
 
@@ -79,11 +85,16 @@ public class DevolucaoService {
         validarPedidoEntregue(pedido);
         validarSemDevolucaoAtiva(pedido);
 
-        List<ItemPedido> itensSelecionados = filtrarItensDoPedido(pedido, itensPedidoIds);
+        List<ItemPedido> itensSelecionados = filtrarItensDoPedido(pedido, new ArrayList<>(quantidadesPorItem.keySet()));
         validarItensNaoDevolvidos(itensSelecionados);
 
-        BigDecimal valorItens = calcularValorItens(itensSelecionados);
-        BigDecimal parcelaFrete = calcularParcelaFrete(pedido, itensSelecionados);
+        Map<ItemPedido, Integer> quantidades = new LinkedHashMap<>();
+        for (ItemPedido item : itensSelecionados) {
+            quantidades.put(item, validarQuantidadeTroca(item, quantidadesPorItem.get(item.getId())));
+        }
+
+        BigDecimal valorItens = calcularValorItens(quantidades);
+        BigDecimal parcelaFrete = calcularParcelaFrete(pedido, valorItens);
         BigDecimal valorTotal = valorItens.add(parcelaFrete)
                 .setScale(2, RoundingMode.HALF_UP);
 
@@ -95,14 +106,8 @@ public class DevolucaoService {
         devolucao.setValorSolicitado(valorTotal);
         devolucao.setDataSolicitacao(LocalDateTime.now());
 
-        for (ItemPedido item : itensSelecionados) {
-            ItemDevolucao itemDevolucao = new ItemDevolucao(
-                    item,
-                    item.getQuantidade(),
-                    item.getPrecoUnitario()
-            );
-            devolucao.adicionarItem(itemDevolucao);
-        }
+        quantidades.forEach((item, quantidade) -> devolucao.adicionarItem(
+                new ItemDevolucao(item, quantidade, item.getPrecoUnitario())));
 
         Devolucao salva = devolucaoRepository.save(devolucao);
 
@@ -111,7 +116,7 @@ public class DevolucaoService {
         logger.info("Devolução solicitada. devolucaoId={}, pedidoId={}, clienteId={}, " +
                         "itens={}, valorSolicitado={}",
                 salva.getId(), pedidoId, clienteId,
-                itensSelecionados.size(), valorTotal);
+                quantidades, valorTotal);
 
         return salva;
     }
@@ -226,35 +231,11 @@ public class DevolucaoService {
         return salva;
     }
 
-    @Transactional
-    public Devolucao avancarStatusDevolucao(Long devolucaoId, StatusPedido novoStatus) {
-
-        validarDevolucaoId(devolucaoId);
-        if (novoStatus == null) {
-            throw new ValidacaoException("Novo status é obrigatório.");
-        }
-
-        Devolucao devolucao = buscarPorId(devolucaoId);
-        Pedido pedido = devolucao.getPedido();
-
-        StatusPedido statusAtual = pedido.getStatus();
-
-        if (statusAtual != StatusPedido.TROCA_AUTORIZADA) {
-            throw new ValidacaoException("Só é possível avançar devoluções com status 'Troca autorizada'. " + "Status atual: '" + statusAtual.getDescricao() + "'.");
-        }
-
-        if (novoStatus != StatusPedido.EM_TRANSPORTE) {
-            throw new ValidacaoException("O próximo status da devolução é 'Em transporte'. " + "Use a confirmação de recebimento para concluir.");
-        }
-
-        pedidoService.atualizarStatus(pedido.getId(), novoStatus);
-
-        logger.info("Status da devolução avançado. devolucaoId={}, pedidoId={}, de={}, para={}",
-                devolucaoId, pedido.getId(), statusAtual, novoStatus);
-
-        return buscarPorId(devolucaoId);
-    }
-
+    /**
+     * RF0044 / RF0045 / RN0042: o admin confirma que os itens da troca
+     * chegaram, decide item a item se voltam ao estoque, o sistema gera
+     * o cupom de troca e o pedido passa para TROCADO.
+     */
     @Transactional
     public Devolucao confirmarRecebimento(Long devolucaoId, Map<Long, Boolean> itensDevolverAoEstoque) {
 
@@ -262,9 +243,9 @@ public class DevolucaoService {
         Devolucao devolucao = buscarPorId(devolucaoId);
         Pedido pedido = devolucao.getPedido();
 
-        if (pedido.getStatus() != StatusPedido.EM_TRANSPORTE) {
+        if (pedido.getStatus() != StatusPedido.TROCA_AUTORIZADA) {
             throw new ValidacaoException(
-                    "Só é possível confirmar recebimento de devoluções com status 'Em transporte'. " +
+                    "Só é possível confirmar recebimento de trocas com status 'Troca autorizada'. " +
                             "Status atual: '" + pedido.getStatus().getDescricao() + "'.");
         }
 
@@ -289,7 +270,7 @@ public class DevolucaoService {
         devolucao.setCupomGerado(cupom);
         Devolucao salva = devolucaoRepository.save(devolucao);
 
-        pedidoService.atualizarStatus(pedido.getId(), StatusPedido.ENTREGUE);
+        pedidoService.atualizarStatus(pedido.getId(), StatusPedido.TROCADO);
 
         logger.info("Recebimento confirmado e cupom gerado. devolucaoId={}, " +
                         "pedidoId={}, cupom={}, valorCupom={}",
@@ -458,15 +439,32 @@ public class DevolucaoService {
         }
     }
 
-    private BigDecimal calcularValorItens(List<ItemPedido> itens) {
-        return itens.stream()
-                .map(ItemPedido::getPrecoTotal)
-                .filter(Objects::nonNull)
+    private Integer validarQuantidadeTroca(ItemPedido item, Integer quantidade) {
+        String titulo = item.getProduto() != null ? item.getProduto().getTitulo() : "produto";
+
+        if (quantidade == null || quantidade <= 0) {
+            throw new ValidacaoException("Informe a quantidade a trocar do item '" + titulo + "'.");
+        }
+
+        if (quantidade > item.getQuantidade()) {
+            throw new ValidacaoException("A quantidade a trocar do item '" + titulo + "' não pode ser maior que a comprada ("
+                    + item.getQuantidade() + ").");
+        }
+
+        return quantidade;
+    }
+
+    private BigDecimal calcularValorItens(Map<ItemPedido, Integer> quantidades) {
+        return quantidades.entrySet().stream()
+                .map(e -> e.getKey().getPrecoUnitario().multiply(BigDecimal.valueOf(e.getValue())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
     }
 
-    private BigDecimal calcularParcelaFrete(Pedido pedido, List<ItemPedido> itensSelecionados) {
+    /**
+     * Parcela do frete proporcional ao valor dos itens trocados.
+     */
+    private BigDecimal calcularParcelaFrete(Pedido pedido, BigDecimal subtotalSelecionados) {
         BigDecimal freteTotal = pedido.getValorFrete();
 
         if (freteTotal == null || freteTotal.compareTo(BigDecimal.ZERO) <= 0) {
@@ -479,11 +477,6 @@ public class DevolucaoService {
             return BigDecimal.ZERO;
         }
 
-        BigDecimal subtotalSelecionados = itensSelecionados.stream()
-                .map(ItemPedido::getPrecoTotal)
-                .filter(Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
         if (subtotalSelecionados.compareTo(BigDecimal.ZERO) <= 0) {
             return BigDecimal.ZERO;
         }
@@ -492,7 +485,6 @@ public class DevolucaoService {
                 .multiply(subtotalSelecionados)
                 .divide(subtotalTotal, 2, RoundingMode.HALF_EVEN);
     }
-
 
     private BigDecimal definirValorAprovado(Devolucao devolucao, BigDecimal valorAprovado) {
         BigDecimal solicitado = devolucao.getValorSolicitado();
