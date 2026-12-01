@@ -9,16 +9,17 @@
 --     É o mesmo catálogo usado no treino e nos testes do chatbot (RNF0044).
 --   * 10 clientes com telefone, endereço (cobrança e entrega) e cartões.
 --     Lucas (Fantasia) e Maria (Mistério) são os perfis do chatbot.
---   * Cupons globais: PROMO10 (promocional) e TROCA-DEMO-60 (troca, uso único).
+--   * 3 cupons de troca globais e de uso ilimitado: TROCA10, TROCA20, TROCA30.
 --   * Pedidos ENTREGUE distribuídos entre 10/11/2025 e 15/03/2026 para o
 --     gráfico de análise, mais 3 pedidos de controle que o gráfico NÃO
 --     deve contar: 05/11/2025 e 20/03/2026 (fora do período) e um CANCELADO.
 --
--- Cupom da primeira compra do cliente novo (roteiro, seção 5):
---   TROCA-DEMO-60 é um cupom de TROCA de R$ 60,00 sem cliente vinculado e
---   com uso único. Cupons sem cliente são globais (Cupom.pertenceAoCliente),
---   então ele aparece no carrinho do cliente cadastrado no vídeo e deixa de
---   valer depois de usado.
+-- Cupons da primeira compra do cliente novo (roteiro, seção 5):
+--   TROCA10, TROCA20 e TROCA30 são cupons de TROCA de R$ 10,00, R$ 20,00 e
+--   R$ 30,00, sem cliente vinculado e com maximo_usos NULL (usos ilimitados).
+--   Cupons sem cliente são globais (Cupom.pertenceAoCliente), então aparecem
+--   no carrinho do cliente cadastrado no vídeo e de qualquer outro, e
+--   continuam válidos depois de usados (o sistema só soma quantidade_usos).
 --
 -- Sugestão de carrinho para a primeira compra (endereço em SP):
 --   A O Farol das Runas        4 x R$ 39,00 = R$ 156,00
@@ -27,7 +28,7 @@
 --   D Domingos na Livraria     1 x R$ 49,00 = R$  49,00
 --   E O Mapa do Vento          1 x R$ 54,00 = R$  54,00
 --   Subtotal R$ 386,00 + frete R$ 16,30 (SP R$ 10,00 + 9 x 0,35 kg x R$ 2,00)
---   Total R$ 402,30 = cupom R$ 60,00 + cartões R$ 150,00 + R$ 150,00 + R$ 42,30
+--   Total R$ 402,30 = cupom TROCA30 R$ 30,00 + cartões R$ 150,00 + R$ 150,00 + R$ 72,30
 --   Teste da regra RN0034: tentar R$ 5,00 em um dos cartões (deve ser recusado).
 -- ============================================================================
 
@@ -119,8 +120,11 @@ INSERT INTO cartoes_credito (id, bandeira, numero_cartao, nome_impresso, codigo_
 INSERT INTO chat_preferencias (cliente_id, favoritos, evitar) VALUES (1, 'Fantasia', ''), (2, 'Mistério', '');
 
 -- ---------------------------------------------------------------- CUPONS
-INSERT INTO cupons (id, codigo, tipo, valor, ativo, data_validade, quantidade_usos, maximo_usos, descricao, cliente_id) VALUES (1, 'PROMO10', 'PROMOCIONAL', 10.00, TRUE, '2027-12-31 23:59:59', 0, NULL, 'Cupom promocional de R$ 10,00 para qualquer cliente.', NULL);
-INSERT INTO cupons (id, codigo, tipo, valor, ativo, data_validade, quantidade_usos, maximo_usos, descricao, cliente_id) VALUES (2, 'TROCA-DEMO-60', 'TROCA', 60.00, TRUE, '2027-12-31 23:59:59', 0, 1, 'Cupom de troca de demonstração gerado pelo script de carga para a primeira compra do cliente novo (uso único).', NULL);
+-- Cupons de troca globais (cliente_id NULL) e de uso ilimitado (maximo_usos NULL).
+INSERT INTO cupons (id, codigo, tipo, valor, ativo, data_validade, quantidade_usos, maximo_usos, descricao, cliente_id) VALUES
+(1, 'TROCA10', 'TROCA', 10.00, TRUE, '2027-12-31 23:59:59', 0, NULL, 'Cupom de troca de R$ 10,00 da carga de demonstração (usos ilimitados).', NULL),
+(2, 'TROCA20', 'TROCA', 20.00, TRUE, '2027-12-31 23:59:59', 0, NULL, 'Cupom de troca de R$ 20,00 da carga de demonstração (usos ilimitados).', NULL),
+(3, 'TROCA30', 'TROCA', 30.00, TRUE, '2027-12-31 23:59:59', 0, NULL, 'Cupom de troca de R$ 30,00 da carga de demonstração (usos ilimitados).', NULL);
 
 -- ---------------------------------------------------------------- PEDIDOS
 -- Cada pedido: pagamento (cartões) -> pedido -> itens. Frete = tarifa da UF + R$ 2,00 por kg (0,35 kg/livro).

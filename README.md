@@ -113,9 +113,9 @@ psql -h localhost -U postgres -d booknexus -c "SELECT (SELECT COUNT(*) FROM prod
 - **Catálogo**: 32 livros em 4 categorias (Fantasia, Mistério, Ciência, Romance), o mesmo usado no treino do chatbot.
 - **Clientes**: 10 clientes com telefone, endereço de cobrança e entrega e cartões. *Lucas (Fantasia)* e
   *Maria (Mistério)* são os perfis usados para demonstrar a personalização do chat.
-- **Cupons**: `PROMO10` (promocional, R$ 10,00) e `TROCA-DEMO-60` (troca, R$ 60,00, uso único, sem cliente
-  vinculado). Cupons sem cliente valem para qualquer cliente, então o `TROCA-DEMO-60` fica disponível para o
-  cliente cadastrado durante a apresentação e deixa de valer depois de usado.
+- **Cupons**: três cupons de troca, `TROCA10`, `TROCA20` e `TROCA30` (R$ 10,00, R$ 20,00 e R$ 30,00), sem
+  cliente vinculado e com usos ilimitados (`maximo_usos` nulo). Cupons sem cliente valem para qualquer cliente,
+  então ficam disponíveis para o cliente cadastrado durante a apresentação e continuam válidos depois de usados.
 - **Pedidos**: 56 pedidos `ENTREGUE` entre **10/11/2025 e 15/03/2026** (período do gráfico) e 3 pedidos de
   controle que o gráfico não deve contar (05/11/2025, 20/03/2026 e um `CANCELADO`).
 
