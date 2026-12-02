@@ -102,6 +102,14 @@ psql -h localhost -U postgres -d booknexus -v ON_ERROR_STOP=1 -f entrega-final/s
 
 Os scripts também podem ser abertos no **pgAdmin** (Query Tool → abrir arquivo → executar), na mesma ordem.
 
+O `01-criacao-tabelas.txt` **recria** as tabelas: se elas já existirem (por exemplo, criadas pela aplicação ao
+iniciar, com `ddl-auto=update`), são apagadas com os dados e criadas de novo. Rode sempre os dois scripts, na ordem.
+
+O `02-carga-dados.txt` **recria** os dados da apresentação: antes de inserir, ele esvazia todas as tabelas do
+BookNexus e reinicia os IDs, para não conflitar com registros já existentes (por exemplo, um cliente cadastrado
+pela tela antes da carga). Por isso pode ser executado de novo sempre que quiser voltar ao estado inicial, mas
+apaga o que estiver no banco. Tudo roda numa transação: se algo falhar, nada é alterado.
+
 Conferência rápida (deve retornar 32, 10 e 59):
 
 ```powershell

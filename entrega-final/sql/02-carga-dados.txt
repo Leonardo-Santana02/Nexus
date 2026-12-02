@@ -1,8 +1,14 @@
 -- ============================================================================
 -- BookNexus - Script de carga dos dados da apresentação (PostgreSQL 14+)
 -- ----------------------------------------------------------------------------
--- Pré-requisito: banco vazio criado com 01-criacao-tabelas.txt.
+-- Pré-requisito: tabelas criadas com 01-criacao-tabelas.txt.
 --   psql -h localhost -U postgres -d booknexus -f 02-carga-dados.txt
+--   (ou abra este arquivo no Query Tool do pgAdmin e execute tudo).
+--
+-- ATENÇÃO: este script RECRIA os dados da apresentação. Antes de inserir, ele
+-- esvazia todas as tabelas do BookNexus e reinicia as sequências de ID, para
+-- não conflitar com registros já existentes (ex.: um cliente cadastrado pela
+-- tela antes da carga). Tudo roda numa transação: se algo falhar, nada muda.
 --
 -- Conteúdo:
 --   * 32 livros em 4 categorias (Fantasia, Mistério, Ciência, Romance).
@@ -33,6 +39,12 @@
 -- ============================================================================
 
 BEGIN;
+
+-- Esvazia as tabelas e reinicia os IDs (ver ATENÇÃO no cabeçalho).
+TRUNCATE TABLE itens_devolucao, devolucoes, pagamento_cartoes, itens_pedido, pedidos, pagamentos,
+    itens_carrinho, carrinhos, chat_respostas, chat_preferencias, cupons, cartoes_credito, enderecos,
+    telefones, clientes, produtos
+    RESTART IDENTITY CASCADE;
 
 -- ---------------------------------------------------------------- PRODUTOS
 INSERT INTO produtos (id, titulo, autor, editora, ano_publicacao, paginas, idioma, sinopse, preco, estoque, genero, sub_genero, peso, isbn, ativo, data_cadastro) VALUES (1, 'O Farol das Runas', 'Autor Demo 1.1', 'Editora Demo BookNexus', 2018, 144, 'Português', 'Uma aprendiz de cartógrafa descobre runas que mudam as rotas de navios.', 39.00, 100, 'Fantasia', 'Magia', 0.35, 'BNX-RNF-001', TRUE, '2025-10-01');
