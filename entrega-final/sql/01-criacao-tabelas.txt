@@ -4,15 +4,29 @@
 -- Gerado a partir do mapeamento JPA atual (Spring Boot 4.1 / Hibernate),
 -- com o banco vazio, via pg_dump --schema-only.
 --
--- Uso (banco vazio ja criado):
+-- Uso (com o banco booknexus ja criado):
 --   psql -h localhost -U postgres -d booknexus -f 01-criacao-tabelas.txt
--- Depois execute 02-carga-dados.txt.
+-- ou abra este arquivo no Query Tool do pgAdmin, conectado ao banco booknexus,
+-- e execute tudo. Depois execute 02-carga-dados.txt.
+--
+-- ATENCAO: o script RECRIA as tabelas do BookNexus. Se elas ja existirem (por
+-- exemplo, criadas pela aplicacao Spring Boot ao iniciar), sao apagadas com os
+-- dados e criadas de novo. Tudo roda numa transacao: se algo falhar, nada muda.
 --
 -- Os status de pedido seguem o DRS, incluindo EM_TROCA, TROCA_AUTORIZADA e
 -- TROCADO (RN0041 / RF0042 / RN0042).
 -- ============================================================================
 
+-- O arquivo está em UTF-8; isso evita erro de acentuação no psql do Windows.
+SET client_encoding TO 'UTF8';
+
 BEGIN;
+
+-- Remove as tabelas do BookNexus que ja existirem (ver ATENCAO acima).
+DROP TABLE IF EXISTS public.itens_devolucao, public.devolucoes, public.pagamento_cartoes,
+    public.itens_pedido, public.pedidos, public.pagamentos, public.itens_carrinho, public.carrinhos,
+    public.chat_respostas, public.chat_preferencias, public.cupons, public.cartoes_credito,
+    public.enderecos, public.telefones, public.clientes, public.produtos CASCADE;
 
 --
 --

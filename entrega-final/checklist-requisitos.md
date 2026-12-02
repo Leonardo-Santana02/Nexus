@@ -28,8 +28,8 @@ Legenda: ✅ Implementado · 🟡 Parcial · ❌ Não implementado · ❌ Fora d
 | RF0032 | Definir quantidade no carrinho | ✅ | |
 | RF0033 | Realizar compra | ✅ | |
 | RF0034 | Calcular frete | ✅ (confirmar) | `FreteService` usa tarifa por UF. Falta conferir se considera os itens. |
-| RF0035 | Selecionar ou cadastrar endereço na compra | ✅ (confirmar) | `/carrinho/api/enderecos`. Falta conferir a opção de salvar no perfil. |
-| RF0036 | Selecionar forma de pagamento | 🟡 (confirmar) | Cartões cadastrados e cupons funcionam. Falta conferir o cadastro de cartão novo durante a compra. |
+| RF0035 | Selecionar ou cadastrar endereço na compra | 🟡 | O endereço cadastrado na compra é sempre salvo no perfil, sem a opção de não salvar. |
+| RF0036 | Selecionar forma de pagamento | 🟡 | Cartões cadastrados e cupons funcionam; não é possível cadastrar cartão novo na tela de pagamento. |
 | RF0037 | Pagar com cupons e cartões | ✅ | |
 | RF0038 | Finalizar compra em EM PROCESSAMENTO | ✅ | `PedidoService.criarPedido` |
 | RF0039 | Despachar (EM TRANSPORTE) | ✅ | |

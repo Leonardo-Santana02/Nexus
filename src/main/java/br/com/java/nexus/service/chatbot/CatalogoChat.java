@@ -21,7 +21,7 @@ final class CatalogoChat {
     private static final Pattern REFERENCIA_ANTERIOR = Pattern.compile(
             "\\b(esse|essa|este|esta|aquele|aquela|primeir[oa]|segund[oa]|terceir[oa]|anterior)\\b");
     private static final Pattern ORDINAL = Pattern.compile("\\b(primeir[oa]|segund[oa]|terceir[oa])\\b");
-    private static final Pattern SUGESTAO = Pattern.compile("\\b(?:recomend\\w*|sug(?:er|ir|est)\\w*|indic\\w*|nova leitura|o que ler)\\b");
+    private static final Pattern SUGESTAO = Pattern.compile("\\b(?:recomend\\w*|sug(?:er|ir|est)\\w*|indi(?:c|qu)\\w*|nova leitura|o que ler)\\b");
     private static final Pattern RELEITURA = Pattern.compile("\\b(?:reler|releitura|ler de novo|que ja li)\\b");
     private static final Pattern DUVIDA_OBRA = Pattern.compile(
             "(?:qual (?:e )?(?:o |a )?(?:sinopse|preco|autor|autora|idioma|editora|isbn)|"
@@ -55,9 +55,13 @@ final class CatalogoChat {
 
     /** Além de {@link #pedeLeitura}, a pergunta cita um título ou autor do catálogo. */
     static boolean pedeLivro(List<Produto> estoque, String pergunta) {
+        return pedeLeitura(estoque, pergunta) || citaTituloOuAutor(estoque, pergunta);
+    }
+
+    /** A pergunta cita o título ou o autor de um livro do catálogo, como "Quem escreveu O Nome da Rosa?". */
+    static boolean citaTituloOuAutor(List<Produto> estoque, String pergunta) {
         String texto = normalizar(pergunta);
-        return pedeLeitura(estoque, pergunta)
-                || estoque.stream().anyMatch(p -> contemNome(texto, p.getTitulo()) || contemNome(texto, p.getAutor()));
+        return estoque.stream().anyMatch(p -> contemNome(texto, p.getTitulo()) || contemNome(texto, p.getAutor()));
     }
 
     /**

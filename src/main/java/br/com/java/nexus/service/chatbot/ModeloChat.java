@@ -18,7 +18,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 @Component
@@ -30,11 +32,47 @@ public class ModeloChat {
     private final URI endpoint;
     private final String modelo;
     private final String instrucao;
+    private final String instrucaoViabilidade;
+
+    /** Resultado da verificação do pedido antes da recomendação. */
+    enum TipoPedido {
+        /** Pede ou procura livros que um livro de papel pode atender. */
+        LIVRO,
+        /** Pede um livro com algo que um livro de papel não tem ou não permite (ex.: ler debaixo d'água). */
+        IMPOSSIVEL,
+        /** Não pede nem procura um livro, mesmo citando leitura (ex.: opinião sobre um lugar para ler). */
+        FORA
+    }
+
+    /**
+     * Exemplos da verificação do pedido, enviados como turnos anteriores da conversa.
+     * Ensinam o critério (o que é pedido de livro, o que um livro de papel pode ser ou fazer e o que
+     * não é pedido de livro), não frases fixas: as perguntas usadas na demonstração não estão aqui.
+     */
+    private static final List<Map.Entry<String, TipoPedido>> EXEMPLOS_VIABILIDADE = List.of(
+            Map.entry("Quero livros de mistério curtos.", TipoPedido.LIVRO),
+            Map.entry("Um livro que não estraga se eu ler mergulhando na piscina.", TipoPedido.IMPOSSIVEL),
+            Map.entry("Ler no escuro faz mal para os olhos?", TipoPedido.FORA),
+            Map.entry("Tem algum livro sobre o fundo do mar?", TipoPedido.LIVRO),
+            Map.entry("Me indique livros para eu ler enquanto nado no lago.", TipoPedido.IMPOSSIVEL),
+            Map.entry("Uma rede é um lugar confortável para ler?", TipoPedido.FORA),
+            Map.entry("Quero um livro escrito pelo meu cachorro.", TipoPedido.IMPOSSIVEL),
+            Map.entry("Um livro sobre dinossauros para o meu sobrinho.", TipoPedido.LIVRO),
+            Map.entry("Você prefere ler de manhã ou à noite?", TipoPedido.FORA),
+            Map.entry("Um livro que vire as páginas sozinho enquanto eu cozinho.", TipoPedido.IMPOSSIVEL),
+            Map.entry("Quero um livro de fantasia com dragões e cavaleiros.", TipoPedido.LIVRO),
+            Map.entry("Qual é a capital da França?", TipoPedido.FORA),
+            Map.entry("Um livro com páginas que viram comida quando eu sentir fome.", TipoPedido.IMPOSSIVEL),
+            Map.entry("Algo para ler no ônibus a caminho do trabalho.", TipoPedido.LIVRO),
+            Map.entry("Quantas horas por dia uma pessoa deveria ler?", TipoPedido.FORA),
+            Map.entry("Um livro que me transporte para outro mundo.", TipoPedido.LIVRO),
+            Map.entry("Vocês têm algum romance até 50 reais?", TipoPedido.LIVRO));
 
     ModeloChat(ObjectMapper json, @Value("${booknexus.chat.endpoint}") URI endpoint,
                @Value("${booknexus.chat.modelo}") String modelo,
                @Value("${booknexus.chat.timeout-segundos}") long timeoutSegundos,
-               @Value("classpath:chatbot/sistema.txt") Resource instrucao) throws IOException {
+               @Value("classpath:chatbot/sistema.txt") Resource instrucao,
+               @Value("classpath:chatbot/viabilidade.txt") Resource instrucaoViabilidade) throws IOException {
         if (!"http".equals(endpoint.getScheme()) || endpoint.getHost() == null
                 || !Set.of("localhost", "127.0.0.1", "[::1]").contains(endpoint.getHost())
                 || endpoint.getUserInfo() != null) {
@@ -51,6 +89,58 @@ public class ModeloChat {
         fabrica.setReadTimeout(Duration.ofSeconds(timeoutSegundos));
         this.http = RestClient.builder().requestFactory(fabrica).build();
         this.instrucao = instrucao.getContentAsString(StandardCharsets.UTF_8).strip();
+        this.instrucaoViabilidade = instrucaoViabilidade.getContentAsString(StandardCharsets.UTF_8).strip();
+    }
+
+    /**
+     * Pergunta ao modelo se a mensagem é um pedido de livro, um pedido que um livro de papel não atende
+     * (ex.: "à prova d'água") ou outro assunto. Vazio quando o servidor falha ou a resposta é inválida:
+     * nesse caso o fluxo normal decide.
+     */
+    Optional<TipoPedido> classificarPedido(String pergunta) {
+        try {
+            String resposta = http.post().uri(endpoint).contentType(MediaType.APPLICATION_JSON)
+                    .body(json.writeValueAsString(requisicaoViabilidade(pergunta))).retrieve().body(String.class);
+            return resposta == null ? Optional.empty() : interpretarViabilidade(resposta);
+        } catch (RestClientException e) {
+            LOG.warn("Verificação de viabilidade indisponível ({})", e.getClass().getSimpleName());
+            return Optional.empty();
+        }
+    }
+
+    Map<String, Object> requisicaoViabilidade(String pergunta) {
+        Map<String, Object> formato = Map.of("type", "json_object", "schema", Map.of(
+                "type", "object", "required", List.of("tipo"), "additionalProperties", false,
+                "properties", Map.of("tipo", Map.of("type", "string", "enum", List.of("livro", "impossivel", "fora")))));
+        var mensagens = new ArrayList<Map<String, String>>();
+        mensagens.add(Map.of("role", "system", "content", instrucaoViabilidade));
+        for (var exemplo : EXEMPLOS_VIABILIDADE) {
+            mensagens.add(Map.of("role", "user", "content", exemplo.getKey()));
+            mensagens.add(Map.of("role", "assistant", "content",
+                    "{\"tipo\": \"" + exemplo.getValue().name().toLowerCase(Locale.ROOT) + "\"}"));
+        }
+        mensagens.add(Map.of("role", "user", "content", pergunta));
+        return Map.of("model", modelo, "temperature", 0.0, "max_tokens", 16, "response_format", formato,
+                "messages", mensagens);
+    }
+
+    Optional<TipoPedido> interpretarViabilidade(String resposta) {
+        try {
+            var documento = json.readTree(resposta);
+            var conteudo = documento.path("choices").path(0).path("message").path("content").asText();
+            var tipo = json.readTree(conteudo).path("tipo");
+            if (!tipo.isString()) {
+                return Optional.empty();
+            }
+            return switch (tipo.asText()) {
+                case "livro" -> Optional.of(TipoPedido.LIVRO);
+                case "impossivel" -> Optional.of(TipoPedido.IMPOSSIVEL);
+                case "fora" -> Optional.of(TipoPedido.FORA);
+                default -> Optional.empty();
+            };
+        } catch (tools.jackson.core.JacksonException e) {
+            return Optional.empty();
+        }
     }
 
     String versao() {

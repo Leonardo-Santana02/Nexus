@@ -102,8 +102,29 @@ public class ChatbotService {
         }).toList();
         String perguntaAnterior = anteriores.isEmpty() ? "" : anteriores.getFirst().pergunta();
         List<Long> indicadosAntes = anteriores.isEmpty() ? List.of() : anteriores.getFirst().livros();
+        // O filtro de assunto aceita qualquer mensagem que cite "livro" ou "ler". O modelo julga o sentido antes
+        // de recomendar: pedidos que um livro de papel não cumpre ("à prova d'água", "para ler no fundo do mar")
+        // recebem a recusa de viabilidade, e mensagens que não pedem livro ("O mar é um bom lugar para ler?")
+        // recebem o mesmo redirecionamento dos outros assuntos. Recomendações abertas e perguntas que citam um
+        // título ou autor do catálogo não passam pelo julgamento: o modelo pequeno confundia "Quem escreveu
+        // O Nome da Rosa?" com um livro escrito por uma rosa. Ler debaixo d'água e perguntas sobre o lugar ou a
+        // hora de ler são decididos por regra, pois o modelo de 1,5B erra esses casos. O julgamento vem antes da
+        // busca sem resultado, para que "Você gosta de ler?" não receba "não encontrei no catálogo".
+        boolean continuaConversa = !anteriores.isEmpty() && PoliticaChat.continuacao(texto);
+        if (!continuaConversa && !PoliticaChat.recomendacaoAberta(texto)
+                && !CatalogoChat.citaTituloOuAutor(estoque, texto)) {
+            var tipo = PoliticaChat.tipoPorRegra(texto)
+                    .or(() -> modelo.classificarPedido(texto)).orElse(ModeloChat.TipoPedido.LIVRO);
+            if (tipo == ModeloChat.TipoPedido.IMPOSSIVEL) {
+                return registrarFixa(clienteId, texto, RespostaCatalogoChat.pedidoImpossivel(estoque),
+                        PoliticaChat.VERSAO_VIABILIDADE);
+            }
+            if (tipo == ModeloChat.TipoPedido.FORA) {
+                return registrarFixa(clienteId, texto, PoliticaChat.REDIRECIONAMENTO, PoliticaChat.VERSAO);
+            }
+        }
         if (CatalogoChat.semCorrespondencia(estoque, texto, indicadosAntes,
-                !anteriores.isEmpty() && PoliticaChat.continuacao(texto))) {
+                continuaConversa)) {
             // Sem candidatos plausíveis, o modelo poderia indicar um livro qualquer do perfil.
             return registrarFixa(clienteId, texto, RespostaCatalogoChat.semResultado(estoque), VERSAO_CATALOGO);
         }
@@ -160,7 +181,8 @@ public class ChatbotService {
     /** Só turnos em que o catálogo indicou livros, ou que o modelo respondeu, entram como conversa recente. */
     private boolean serveDeContexto(RespostaChat resposta) {
         String versao = resposta.getModelo();
-        if (PoliticaChat.VERSAO.equals(versao) || PoliticaChat.VERSAO_LOJA.equals(versao)) {
+        if (PoliticaChat.VERSAO.equals(versao) || PoliticaChat.VERSAO_LOJA.equals(versao)
+                || PoliticaChat.VERSAO_VIABILIDADE.equals(versao)) {
             return false;
         }
         return !VERSAO_CATALOGO.equals(versao) || !lerResposta(resposta).livros().isEmpty();
