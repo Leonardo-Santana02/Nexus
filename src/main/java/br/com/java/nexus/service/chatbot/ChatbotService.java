@@ -102,17 +102,31 @@ public class ChatbotService {
         }).toList();
         String perguntaAnterior = anteriores.isEmpty() ? "" : anteriores.getFirst().pergunta();
         List<Long> indicadosAntes = anteriores.isEmpty() ? List.of() : anteriores.getFirst().livros();
+        // O filtro de assunto aceita qualquer mensagem que cite "livro" ou "ler". O modelo julga o sentido antes
+        // de recomendar: pedidos que um livro de papel não cumpre ("à prova d'água", "para ler no fundo do mar")
+        // recebem a recusa de viabilidade, e mensagens que não pedem livro ("O mar é um bom lugar para ler?")
+        // recebem o mesmo redirecionamento dos outros assuntos. Recomendações abertas e perguntas que citam um
+        // título ou autor do catálogo não passam pelo julgamento: o modelo pequeno confundia "Quem escreveu
+        // O Nome da Rosa?" com um livro escrito por uma rosa. Ler debaixo d'água e perguntas sobre o lugar ou a
+        // hora de ler são decididos por regra, pois o modelo de 1,5B erra esses casos. O julgamento vem antes da
+        // busca sem resultado, para que "Você gosta de ler?" não receba "não encontrei no catálogo".
+        boolean continuaConversa = !anteriores.isEmpty() && PoliticaChat.continuacao(texto);
+        if (!continuaConversa && !PoliticaChat.recomendacaoAberta(texto)
+                && !CatalogoChat.citaTituloOuAutor(estoque, texto)) {
+            var tipo = PoliticaChat.tipoPorRegra(texto)
+                    .or(() -> modelo.classificarPedido(texto)).orElse(ModeloChat.TipoPedido.LIVRO);
+            if (tipo == ModeloChat.TipoPedido.IMPOSSIVEL) {
+                return registrarFixa(clienteId, texto, RespostaCatalogoChat.pedidoImpossivel(estoque),
+                        PoliticaChat.VERSAO_VIABILIDADE);
+            }
+            if (tipo == ModeloChat.TipoPedido.FORA) {
+                return registrarFixa(clienteId, texto, PoliticaChat.REDIRECIONAMENTO, PoliticaChat.VERSAO);
+            }
+        }
         if (CatalogoChat.semCorrespondencia(estoque, texto, indicadosAntes,
-                !anteriores.isEmpty() && PoliticaChat.continuacao(texto))) {
+                continuaConversa)) {
             // Sem candidatos plausíveis, o modelo poderia indicar um livro qualquer do perfil.
             return registrarFixa(clienteId, texto, RespostaCatalogoChat.semResultado(estoque), VERSAO_CATALOGO);
-        }
-        // Pedidos de livro com exigências que um livro de papel não cumpre ("à prova d'água", "escrito por um
-        // dinossauro") passam pelo filtro de assunto. O modelo julga o sentido do pedido antes de recomendar.
-        boolean continuaConversa = !anteriores.isEmpty() && PoliticaChat.continuacao(texto);
-        if (!continuaConversa && modelo.pedidoViavel(texto).filter(viavel -> !viavel).isPresent()) {
-            return registrarFixa(clienteId, texto, RespostaCatalogoChat.pedidoImpossivel(estoque),
-                    PoliticaChat.VERSAO_VIABILIDADE);
         }
         var candidatos = CatalogoChat.selecionar(estoque,
                 texto, perguntaAnterior, indicadosAntes, perfil.favoritos(), perfil.evitar(), comprados);

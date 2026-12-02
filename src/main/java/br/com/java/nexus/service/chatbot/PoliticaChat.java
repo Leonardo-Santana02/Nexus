@@ -89,6 +89,18 @@ final class PoliticaChat {
             + "(?:quanto custa|qual (?:o )?preco|qual (?:a )?sinopse|quem (?:e )?(?:o )?autor)"
             + "(?: d?[oea]s? (?:primeir[oa]|segund[oa]|terceir[oa]|livro))?|"
             + "(?:ate|menos de|no maximo) (?:r )?\\d+(?: \\d+)?(?: reais| paginas)?)");
+    /** Ler num lugar onde um livro de papel molha: "para ler no fundo do mar", "ler mergulhando". */
+    private static final Pattern LEITURA_SUBMERSA = Pattern.compile(
+            "\\b(?:ler|leio|lendo|leitura)\\b(?: (?:o|a|um|uma|esse|essa|livros?))?"
+            + "(?: (?:no|na|nos|nas|em|dentro|debaixo|embaixo|sob|enquanto|e|mesmo|ate))*"
+            + " (?:(?:o |a )?fundo d[oa]s? (?:mar|mares|oceanos?|rios?|lagos?|piscinas?|agua)|"
+            + "(?:d[ao] |d )?agua|chuveiro|submers[oa]s?|mergulh\\w*|nad(?:o|ando|ar))\\b");
+    /** Pergunta sobre o lugar, a hora ou o jeito de ler, sem pedir livro: "A praia é um bom lugar para ler?". */
+    private static final Pattern MODO_DE_LER = Pattern.compile(
+            "\\b(?:lugar|lugares|local|locais|ambiente|hora|horario|momento|periodo|posicao|jeito|forma)\\b"
+            + "(?: \\w+){0,4} (?:para|pra) ler\\b");
+    private static final Pattern PEDE_LIVRO = Pattern.compile(
+            "\\b(?:livros?|obras?|titulos?|recomend\\w*|indi(?:c|qu)\\w*|sugest\\w*|sugir\\w*|suger\\w*)\\b");
     private static final Pattern ABERTURA_REPETIDA = Pattern.compile(
             "(?iu)^[\\s\"'“”‘’]*(?:pergunta\\s*:\\s*)?o que (?:voc[eê] )?(?:me )?"
             + "(?:recomenda|indica|sugere)\\s*\\?[\\s\"'“”‘’:—-]*");
@@ -127,6 +139,20 @@ final class PoliticaChat {
         return AGRADECIDO.matcher(simples).matches() ? Optional.of(AGRADECIMENTO) : Optional.empty();
     }
 
+    /**
+     * Casos que o modelo pequeno classifica mal e que têm forma fixa: ler debaixo d'água é impossível para
+     * um livro de papel, e perguntar se um lugar ou horário é bom para ler não é pedido de livro.
+     * Vazio quando a regra não decide e o modelo deve julgar.
+     */
+    static Optional<ModeloChat.TipoPedido> tipoPorRegra(String pergunta) {
+        String texto = simplificar(pergunta);
+        if (MODO_DE_LER.matcher(texto).find() && !PEDE_LIVRO.matcher(texto).find()) {
+            return Optional.of(ModeloChat.TipoPedido.FORA);
+        }
+        return LEITURA_SUBMERSA.matcher(texto).find()
+                ? Optional.of(ModeloChat.TipoPedido.IMPOSSIVEL) : Optional.empty();
+    }
+
     static boolean continuacao(String pergunta) {
         return CONTINUACAO.matcher(simplificar(pergunta)).matches();
     }
@@ -151,7 +177,8 @@ final class PoliticaChat {
     static boolean recomendacaoAberta(String pergunta) {
         String texto = normalizar(pergunta).replaceAll("[^a-z0-9]+", " ").strip();
         return RECOMENDACAO.matcher(texto).matches()
-                || texto.matches("(?:recomende|indique|sugira)(?: (?:um|alguns))? livros?");
+                || texto.matches("(?:me )?(?:recomende|indique|sugira)(?: (?:um|uns|algum|alguns))? livros?"
+                        + "(?: (?:bom|bons))?(?: (?:para|pra) (?:eu )?ler)?");
     }
 
     static boolean desvia(String valor) {

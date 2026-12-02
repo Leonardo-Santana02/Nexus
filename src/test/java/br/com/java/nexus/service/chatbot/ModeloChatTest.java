@@ -21,12 +21,14 @@ class ModeloChatTest {
     }
 
     @Test
-    void verificacaoDeViabilidadeExigeSoUmBooleanoEEnviaAPerguntaPorUltimo() throws Exception {
+    void verificacaoDoPedidoExigeUmDosTresTiposEEnviaAPerguntaPorUltimo() throws Exception {
         String pergunta = "Quero um livro que vire uma pizza quando eu sentir fome.";
         var corpo = json.valueToTree(modelo().requisicaoViabilidade(pergunta));
         var schema = corpo.path("response_format").path("schema");
-        assertEquals("boolean", schema.path("properties").path("possivel").path("type").asText());
-        assertEquals("possivel", schema.path("required").path(0).asText());
+        var tipo = schema.path("properties").path("tipo");
+        assertEquals("string", tipo.path("type").asText());
+        assertEquals("[\"livro\",\"impossivel\",\"fora\"]", tipo.path("enum").toString());
+        assertEquals("tipo", schema.path("required").path(0).asText());
         assertFalse(schema.path("additionalProperties").asBoolean(true));
         var mensagens = corpo.path("messages");
         assertEquals("system", mensagens.path(0).path("role").asText());
@@ -37,10 +39,15 @@ class ModeloChatTest {
     }
 
     @Test
-    void interpretaViabilidadeEIgnoraRespostaInvalida() throws Exception {
-        assertEquals(Optional.of(false), modelo().interpretarViabilidade(envelope("{\"possivel\":false}", "stop")));
-        assertEquals(Optional.of(true), modelo().interpretarViabilidade(envelope("{\"possivel\":true}", "stop")));
-        assertEquals(Optional.empty(), modelo().interpretarViabilidade(envelope("{\"possivel\":\"nao\"}", "stop")));
+    void interpretaOTipoDoPedidoEIgnoraRespostaInvalida() throws Exception {
+        assertEquals(Optional.of(ModeloChat.TipoPedido.LIVRO),
+                modelo().interpretarViabilidade(envelope("{\"tipo\":\"livro\"}", "stop")));
+        assertEquals(Optional.of(ModeloChat.TipoPedido.IMPOSSIVEL),
+                modelo().interpretarViabilidade(envelope("{\"tipo\":\"impossivel\"}", "stop")));
+        assertEquals(Optional.of(ModeloChat.TipoPedido.FORA),
+                modelo().interpretarViabilidade(envelope("{\"tipo\":\"fora\"}", "stop")));
+        assertEquals(Optional.empty(), modelo().interpretarViabilidade(envelope("{\"tipo\":\"talvez\"}", "stop")));
+        assertEquals(Optional.empty(), modelo().interpretarViabilidade(envelope("{\"possivel\":false}", "stop")));
         assertEquals(Optional.empty(), modelo().interpretarViabilidade(envelope("{incompleto", "stop")));
     }
 

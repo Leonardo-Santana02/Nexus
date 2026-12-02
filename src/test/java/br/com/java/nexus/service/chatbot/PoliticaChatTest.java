@@ -6,6 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -104,5 +105,41 @@ class PoliticaChatTest {
         assertNull(PoliticaChat.ajustar(null, "Quero livros"));
         assertFalse(PoliticaChat.ajustar(new ModeloChat.Saida("O que você me recomenda?", List.of()),
                 "O que você me recomenda?").texto().contains("O que você me recomenda?"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Me indique um livro para ler", "Recomende um livro", "Me sugira alguns livros bons",
+            "O que você me recomenda?", "Indique um livro pra eu ler"})
+    void pedidosAbertosDeRecomendacaoSaoReconhecidos(String pergunta) {
+        assertTrue(PoliticaChat.recomendacaoAberta(pergunta));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Me indique um livro de fantasia", "Me indique um livro para ler no fundo do mar"})
+    void pedidoComGeneroOuCondicaoNaoEhRecomendacaoAberta(String pergunta) {
+        assertFalse(PoliticaChat.recomendacaoAberta(pergunta));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Que livros você me recomenda para ler no fundo do mar?",
+            "Um livro para ler enquanto mergulho no mar", "Quero ler debaixo d'água",
+            "Tem livro para eu ler no chuveiro?", "Algo para ler nadando na piscina"})
+    void lerDebaixoDAguaEhPedidoImpossivelPorRegra(String pergunta) {
+        assertEquals(Optional.of(ModeloChat.TipoPedido.IMPOSSIVEL), PoliticaChat.tipoPorRegra(pergunta));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"O fundo do mar é um bom lugar para ler?", "A praia é um bom lugar para ler?",
+            "Qual é o melhor horário do dia para ler?", "Qual a melhor posição pra ler?"})
+    void perguntaSobreOndeOuQuandoLerSemPedirLivroFicaForaPorRegra(String pergunta) {
+        assertEquals(Optional.of(ModeloChat.TipoPedido.FORA), PoliticaChat.tipoPorRegra(pergunta));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Tem algum livro sobre o fundo do mar?", "Um livro sobre mergulho para ler nas férias",
+            "Quero um livro para ler no ônibus", "Um livro para ler na piscina do clube",
+            "Qual livro é bom para ler num lugar calmo?", "Quero um livro de ciência sobre o universo"})
+    void pedidosComunsNaoSaoDecididosPorRegra(String pergunta) {
+        assertEquals(Optional.empty(), PoliticaChat.tipoPorRegra(pergunta));
     }
 }

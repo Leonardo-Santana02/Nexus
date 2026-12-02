@@ -35,6 +35,16 @@ class CatalogoChatTest {
     }
 
     @Test
+    void pedidoDeIndicacaoNaoRepeteLivrosJaComprados() {
+        var livros = List.of(livro(1, "Runas", "Fantasia", 200, 30), livro(2, "Mapas", "Fantasia", 200, 30),
+                livro(3, "Torres", "Fantasia", 200, 30));
+        for (String pergunta : List.of("Me indique um livro para ler", "Indique um livro", "Me recomende um livro")) {
+            var candidatos = CatalogoChat.selecionar(livros, pergunta, "", List.of(), "", "", List.of(livros.get(1)));
+            assertEquals(List.of(1L, 3L), candidatos.stream().map(Produto::getId).toList(), pergunta);
+        }
+    }
+
+    @Test
     void generosExplicitosRespeitamPrecoEPaginasMesmoComPreferenciasDiferentes() {
         var livros = List.of(livro(1, "Runas", "Fantasia", 200, 20),
                 livro(25, "Café na Rua do Sol", "Romance", 180, 39),
