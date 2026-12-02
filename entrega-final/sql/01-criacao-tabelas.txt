@@ -17,6 +17,9 @@
 -- TROCADO (RN0041 / RF0042 / RN0042).
 -- ============================================================================
 
+-- O arquivo está em UTF-8; isso evita erro de acentuação no psql do Windows.
+SET client_encoding TO 'UTF8';
+
 BEGIN;
 
 -- Remove as tabelas do BookNexus que ja existirem (ver ATENCAO acima).
